@@ -1,162 +1,223 @@
 # ETS2 Button Box
 
-Bảng đồng hồ + hộp nút trên iPad (Safari, cùng mạng LAN) cho Euro Truck Simulator 2 chạy trên PC Windows.
+An iPad dashboard and touch button box for Euro Truck Simulator 2 on a Windows PC. The iPad uses Safari on the same LAN.
 
-> *English:* an iPad dashboard and touch button box for Euro Truck Simulator 2. A C++ telemetry plugin
-> (SCS SDK) publishes game data to shared memory; a standard-library Python server streams it to a single
-> offline web page over SSE and turns button presses into keys with `SendInput`. UI text is Vietnamese.
+- A C++ telemetry plugin (SCS SDK) publishes game data to shared memory.
+- A Python server that uses only the standard library streams that data to one offline web page over Server-Sent Events (SSE).
+- The server turns button presses into keyboard input with `SendInput`.
 
-| Đang lái | Hỗ trợ lùi rơ-moóc | Thống kê phí |
+The on-screen text is in Vietnamese.
+
+| Driving | Trailer reversing assist | Fee statistics |
 |---|---|---|
-| ![Đang lái](docs/screenshots/drive.png) | ![Hỗ trợ lùi](docs/screenshots/reverse.png) | ![Thống kê phí](docs/screenshots/fees.png) |
+| ![Driving](docs/screenshots/drive.png) | ![Reversing assist](docs/screenshots/reverse.png) | ![Fee statistics](docs/screenshots/fees.png) |
 
-*(Ảnh chụp ở chế độ `--mock`, dữ liệu giả lập.)*
+*(Screenshots taken in `--mock` mode with simulated data.)*
 
 ```
-config.example.json   mẫu cấu hình; lần chạy đầu server tự tạo config.json (chứa token, không đưa lên git)
-start.bat             build + copy plugin vào game, rồi chạy server
-plugin/               plugin telemetry C++ (src/), build.bat, deploy.ps1
-server/               server Python (chỉ thư viện chuẩn)
-web/index.html        trang cho iPad (không cần Internet)
-scripts/              tạo shortcut trên Desktop
-third_party/scs-sdk/  header SCS SDK 1.17 (giấy phép trong thư mục)
-docs/screenshots/     ảnh chụp màn hình
-data/, logs/          thống kê phí và nhật ký, tạo khi chạy (không đưa lên git)
+config.example.json   settings template; on first run the server copies it to config.json (holds the token, not committed)
+start.bat             builds the plugin and copies it into the game, then starts the server
+plugin/               C++ telemetry plugin (src/), build.bat, deploy.ps1
+server/               Python server (standard library only)
+web/index.html        the iPad page (works without Internet access)
+scripts/              creates the Desktop shortcut
+third_party/scs-sdk/  SCS SDK 1.17 headers (licence included in the folder)
+docs/screenshots/     screenshots
+data/, logs/          fee statistics and server log, created at run time (not committed)
 ```
 
-Yêu cầu: Windows 10/11 x64, ETS2 (telemetry 1.22 / bản 1.62 trở lên), Python 3.10+,
-Visual Studio 2022 hoặc Build Tools với workload "Desktop development with C++" (để build plugin).
+**Requirements:**
 
-## Trang iPad
+- Windows 10/11 x64.
+- ETS2 1.62 or later (telemetry 1.22).
+- Python 3.10+.
+- To build the plugin: Visual Studio 2022 or Build Tools, with the "Desktop development with C++" workload.
 
-- **Bên trái:** đồng hồ tốc độ (cung đỏ khi vượt biển báo), số + đèn báo vào số, vòng tua, lực G, áp suất khí phanh,
-  Cruise / Hãm phụ / Phanh động cơ / Còn chạy được; hàng đèn báo; nhiên liệu, AdBlue, hư hại; thẻ việc đang chạy
-  (quãng còn lại, tiến độ, 3 ô Hạn giao · Nghỉ sau · Nhiên liệu đổi màu xanh/vàng/đỏ).
-- **Khi lùi có rơ-moóc** (số R): khung đồng hồ đổi sang **hỗ trợ lùi**: góc gập rơ-moóc nhìn từ trên xuống
-  (trái/phải theo hướng gương, như camera lùi), vùng an toàn < 35°, gần giới hạn < 50°, vô lăng, và mẹo đánh lái.
-- **Bên phải:** 4 thẻ nút (Xe · Hỗ trợ lái · Camera & hiển thị · Định vị & khác) và dải nút cố định
-  (xi nhan, khẩn cấp, còi, còi hơi).
-- **Cảnh báo** (thanh màu đè lên thanh trên cùng, có âm báo): quá tốc độ (> biển + 3 km/h trong 1,5 s), phanh nóng
-  (≥ 300 °C), khí phanh thấp, không đủ dầu tới nơi / sắp hết dầu, sắp trễ hạn giao, cần nghỉ, cảnh báo động cơ.
-  Chạm vào thanh cảnh báo để tắt tiếng các cảnh báo đang có.
-- **Âm báo:** Safari chỉ cho phát tiếng sau lần chạm đầu tiên. Thấy chữ "Chạm để bật âm báo" thì chạm vào màn hình
-  một lần; chạm vào chữ "Âm báo bật/tắt" để bật tắt.
-- **Thông báo sự kiện** (góc phải trên, tự ẩn sau 8 s, chạm xuyên qua được): bị phạt, trả phí cầu đường, đi phà,
-  đi tàu hoả, giao hàng xong, huỷ việc.
-- **Thống kê phí:** chạm ô "Phí phiên này" ở thanh trên. Chọn Phiên này (từ lúc bật server) / Hôm nay / 7 ngày / Tất cả.
-  Dữ liệu ở `data\events.jsonl` (mỗi dòng một sự kiện) và `data\odometer.json` (km chạy mỗi ngày). Chế độ `--mock`
-  không ghi gì xuống đĩa. Xoá thư mục `data` để làm lại từ đầu.
+## The iPad page
 
-Những thứ SDK **không** cung cấp nên trang không hiển thị: tiền đổ dầu, tiền sửa xe, số dư tài khoản, trạng thái
-giữ làn / ACC, trạng thái đèn cabin, nấc gạt mưa.
+**Left side:**
 
-## Chạy
+- Speedometer. The arc turns red above the posted speed limit.
+- Gear, with a shift-up / shift-down hint for manual gearboxes.
+- RPM, G-force, brake air pressure.
+- Cruise control, retarder, engine brake, and remaining fuel range.
+- Warning lamps.
+- Fuel, AdBlue, truck damage and cargo damage bars.
+- Job card:
+  - remaining distance and time, and a progress bar;
+  - three tiles for deadline, next rest and fuel. Each tile turns green, amber or red.
 
-**Cách nhanh:** nhấp đúp shortcut **ETS2 Button Box** trên Desktop (trỏ tới `start.bat`). Shortcut sẽ:
-1. Build lại plugin nếu code plugin đã thay đổi, rồi copy DLL mới vào game (ghi đè nếu khác).
-   Nếu ETS2 đang mở thì bỏ qua bước copy và in cảnh báo.
-2. Chạy server. Đóng cửa sổ đó (hoặc `Ctrl+C`) để tắt.
+**Reversing with a trailer (gear R):** the gauge panel switches to a reversing assist. It shows:
 
-Tạo (hoặc tạo lại) shortcut: `powershell -ExecutionPolicy Bypass -File scripts\create-shortcut.ps1`.
+- a top-down view of the trailer angle. Left and right follow the mirrors, as on a reversing camera;
+- a safe zone below 35° and a near-limit zone below 50°;
+- the steering position;
+- a steering tip.
 
-**Chạy tay:**
+**Right side:** buttons in four tabs:
+
+- Xe (truck)
+- Hỗ trợ lái (driving assistance)
+- Camera & hiển thị (camera and display)
+- Định vị & khác (navigation and other)
+
+A fixed strip below the tabs holds the turn signals, hazard lights, horn and air horn.
+
+**Alerts** appear as a coloured bar over the top bar, with a sound. Tap the bar to mute the alerts that are active. The page raises an alert for:
+
+- speeding: more than 3 km/h over the limit for 1.5 s;
+- hot brakes: 300 °C or more;
+- low brake air pressure;
+- not enough fuel to reach the destination, or low fuel;
+- running late for the delivery deadline;
+- rest needed;
+- engine warnings.
+
+**Sound:** Safari only plays audio after the first touch. If the top bar shows "Chạm để bật âm báo" (tap to enable sounds), tap the screen once. Tap "Âm báo bật/tắt" to switch sounds on or off.
+
+**Event notifications** appear in the top-right corner and disappear after 8 s. Touches pass through them to the buttons below. They cover:
+
+- fines;
+- toll gates;
+- ferries and trains;
+- completed deliveries;
+- cancelled jobs.
+
+**Fee statistics:**
+
+- Tap the "Phí phiên này" (fees this session) chip in the top bar.
+- Choose a period: this session (since the server started), today, 7 days, or all time.
+- Data is stored on the PC in `data\events.jsonl` (one event per line) and `data\odometer.json` (km driven per day).
+- `--mock` mode writes nothing to disk.
+- Delete the `data` folder to start over.
+
+The SDK does not provide the following, so the page does not show them:
+
+- fuel and repair costs;
+- account balance;
+- lane assist and ACC state;
+- cabin light state;
+- wiper speed level.
+
+## Running
+
+**One click:** run `scripts\create-shortcut.ps1` once:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts\create-shortcut.ps1
+```
+
+It creates an **ETS2 Button Box** shortcut on the Desktop that points to `start.bat`. The shortcut:
+
+1. Rebuilds the plugin if its sources changed, and copies the new DLL into the game. The DLL is overwritten if it differs. If ETS2 is running, the copy step is skipped with a warning.
+2. Starts the server. Close that window (or press `Ctrl+C`) to stop it.
+
+**Manually:**
 
 ```powershell
 cd server
 python server.py
 ```
 
-Server in ra địa chỉ dạng `http://192.168.1.20:8765/?t=XXXX`. Mở **đúng địa chỉ đó** trên iPad
-(chọn IP cùng mạng Wi-Fi với iPad, thường là `192.168.x.x`). Thiếu hoặc sai `?t=` sẽ bị từ chối (403).
+The server prints addresses like `http://192.168.1.20:8765/?t=XXXX`. Open **exactly that address** on the iPad. Pick the IP on the same Wi-Fi network as the iPad, usually `192.168.x.x`. Requests without the correct `?t=` token are refused with 403.
 
-Tùy chọn:
+Options:
 
-| Lệnh | Tác dụng |
+| Command | Effect |
 |---|---|
-| `python server.py --mock` | Dữ liệu giả lập để thử giao diện, có nhãn **MOCK** trên màn hình |
-| `python server.py --dry-run` | Không bấm phím thật, chỉ in ra log |
-| `python server.py --port 9000` | Đổi cổng tạm thời |
+| `python server.py --mock` | Simulated data for testing the page; a **MOCK** badge is shown |
+| `python server.py --dry-run` | Logs key presses instead of sending them |
+| `python server.py --port 9000` | Use another port for this run |
 
-Dừng server: `Ctrl+C` (mọi phím đang giữ sẽ được nhả).
+Stop the server with `Ctrl+C`; every held key is released.
 
-**Lưu ý:** cửa sổ ETS2 phải đang được chọn (focus) thì phím mới vào game. Nếu chạy ETS2 bằng quyền
-Administrator thì cũng phải chạy server bằng quyền Administrator.
+**Note:** the game only receives keys while its window is focused. If ETS2 runs as Administrator, the server must run as Administrator too.
 
-### Thêm vào Màn hình chính (iPad)
+### Add to the iPad Home Screen
 
-Mở địa chỉ trên trong Safari → nút Chia sẻ → **Thêm vào MH chính**. Biểu tượng mới mở toàn màn hình,
-đã lưu kèm token.
+Open the address in Safari, then tap Share → **Add to Home Screen**. The new icon opens full screen, and the token is saved in it.
 
-## Plugin telemetry (để có dữ liệu từ game)
+## Telemetry plugin (game data)
 
-1. Build (cần Visual Studio với "Desktop development with C++"):
+1. Build it. This needs Visual Studio with "Desktop development with C++":
    ```powershell
    plugin\build.bat
    ```
-   Kết quả: `plugin\build\ets2_buttonbox.dll`.
-2. Tắt game rồi chạy **`plugin\deploy.bat`** (nhấp đúp được). Script tự tìm ETS2 trong các thư viện Steam,
-   build DLL nếu chưa có, tạo thư mục `bin\win_x64\plugins` và copy (ghi đè nếu DLL khác bản cũ).
-   Tùy chọn (chạy từ PowerShell):
-   | Lệnh | Tác dụng |
+   The output is `plugin\build\ets2_buttonbox.dll`.
+2. Close the game, then run **`plugin\deploy.bat`**. You can double-click it. The script:
+   - finds ETS2 in your Steam libraries;
+   - builds the DLL if it is missing;
+   - creates `bin\win_x64\plugins` and copies the DLL there, overwriting an older one.
+
+   Options (from PowerShell):
+
+   | Command | Effect |
    |---|---|
-   | `.\deploy.ps1 -WhatIf` | Chỉ xem sẽ làm gì, không thay đổi gì |
-   | `.\deploy.ps1 -Build` | Build lại rồi copy |
-   | `.\deploy.ps1 -Remove` | Gỡ DLL khỏi game |
-   | `.\deploy.ps1 -GameDir "D:\...\Euro Truck Simulator 2"` | Chỉ định thư mục game |
-3. Mở game. Game sẽ hiện hộp thoại báo đang dùng "SDK features" → bấm **OK**.
-4. Kiểm tra `Documents\Euro Truck Simulator 2\game.log.txt` có các dòng `[buttonbox] ... Initialized`.
+   | `.\deploy.ps1 -WhatIf` | Show what would happen without changing anything |
+   | `.\deploy.ps1 -Build` | Rebuild, then copy |
+   | `.\deploy.ps1 -Remove` | Remove the DLL from the game |
+   | `.\deploy.ps1 -GameDir "D:\...\Euro Truck Simulator 2"` | Use this game folder |
+3. Start the game. It shows a dialog saying it uses "SDK features". Click **OK**.
+4. Check that `Documents\Euro Truck Simulator 2\game.log.txt` contains `[buttonbox] ... Initialized`.
 
-Khi build lại plugin: tắt game rồi chạy `.\deploy.ps1 -Build`. Server và plugin phải cùng phiên bản
-layout shared memory (hiện là v3); lệch phiên bản thì server báo `unexpected layout ... rebuild/redeploy the plugin`.
+To deploy a rebuilt plugin, close the game and run `.\deploy.ps1 -Build`.
 
-## Firewall (chỉ mạng Private)
+The server and the plugin must use the same shared-memory layout version (currently v3). On a mismatch, the server reports `unexpected layout ... rebuild/redeploy the plugin`.
 
-1. Đặt mạng Wi-Fi/LAN của PC là **Private**: Settings → Network & internet → Wi-Fi (hoặc Ethernet)
-   → tên mạng → *Network profile type* = **Private network**.
-2. Mở cổng cho mạng Private. Chạy PowerShell **bằng quyền Administrator**:
+## Firewall (private network only)
+
+1. Make the PC's Wi-Fi/LAN a **private** network: Settings → Network & internet → Wi-Fi (or Ethernet) → network name → *Network profile type* = **Private network**.
+2. Open the port for private networks. Run PowerShell **as Administrator**:
 
 ```powershell
 netsh advfirewall firewall add rule name="ETS2 Button Box" dir=in action=allow protocol=TCP localport=8765 profile=private
 ```
 
-Nếu Windows hiện hộp thoại hỏi cho phép Python, chỉ tick **Private networks**.
+If Windows asks whether to allow Python, tick **Private networks** only.
 
-## Phím của từng nút
+## Button keys
 
-Server **tự đọc phím bạn đã gán trong ETS2** (file `controls.sii` của profile dùng gần nhất), mỗi lần khởi động
-và mỗi khi bạn đổi phím trong game (Options → Controls). Không cần sửa gì thêm. Cửa sổ server in ra bảng phím đang dùng.
+The server **reads your own ETS2 key bindings**. It uses the `controls.sii` of the most recently used profile, at start and again whenever you change bindings in the game (Options → Controls). Nothing else needs editing. The server window prints the key table in use.
 
-- Nút nào game **chưa gán phím** (ví dụ Đèn chớp nóc) sẽ hiện mờ với chữ "chưa gán phím". Muốn dùng: vào game gán một phím
-  cho hành động đó; iPad tự cập nhật sau vài giây.
-- **Gạt mưa:** mỗi lần bấm tăng một nấc; ở nấc cao nhất (`wiper_levels`, mặc định 4) bấm thêm sẽ lùi về tắt
-  (dùng phím "gạt mưa lùi" của game). SDK không báo nấc, nên server tự đếm; khi game báo gạt mưa tắt thì đếm lại từ 0.
-- Muốn ép một phím khác: thêm vào `key_overrides` trong `config.json`, ví dụ `{"horn": "G", "beacon": "LShift+O"}`
-  (để chuỗi rỗng `""` thì tắt nút đó). Tên phím hợp lệ có trong `_note`.
-- **Cửa sổ ETS2 phải đang được chọn (focus)** thì game mới nhận phím.
+- **Buttons for actions with no key in the game** are dimmed and show "chưa gán phím" (no key assigned). To use one, assign a key to that action in the game; the iPad updates within a few seconds.
+- **Wipers:**
+  - Each tap moves the wipers up one step.
+  - At the top step (`wiper_levels`, default 4), the next tap steps back down to off. This uses the game's "wipers back" key.
+  - The SDK does not report the wiper step, so the server counts it. The count resets when the game reports the wipers off.
+- **To force a different key,** add it to `key_overrides` in `config.json`, for example `{"horn": "G", "beacon": "LShift+O"}`. An empty string `""` disables that button. Valid key names are listed in `_note`.
+- **The ETS2 window must be focused** for the game to receive keys.
 
-Muốn đổi token: xóa giá trị `"token"` (để `""`), khởi động lại server, server sẽ tạo token mới. Địa chỉ cũ
-trên iPad sẽ không dùng được nữa.
+To change the token, set `"token"` to `""` and restart the server; it generates a new one. Addresses saved on the iPad with the old token stop working.
 
-Gặp lỗi khi bấm nút: thêm `&debug=1` vào cuối địa chỉ trên iPad để xem nhật ký chạm và gửi lệnh ở góc màn hình;
-lỗi gửi lệnh luôn hiện dòng đỏ "Lỗi gửi lệnh: …" dưới tiêu đề.
+**Troubleshooting buttons:**
 
-Nhật ký server được ghi thêm vào `logs\server.log` (kèm cả mã token, đừng chia sẻ file này). Trong đó có:
-- từng phím đã gửi;
-- cảnh báo `WARNING ... foreground window is ...` khi lúc bấm cửa sổ game không được chọn;
-- dòng `Game state: ...` mỗi khi đèn, gạt mưa… trong game đổi trạng thái.
+- Add `&debug=1` to the end of the iPad address to see a log of touches and commands in a corner of the screen.
+- A command that fails always shows a red "Lỗi gửi lệnh: …" (command error) line under the title.
 
-## An toàn
+**Server log:** the server log is also written to `logs\server.log`. The file contains the token, so do not share it. It records:
 
-- Server chỉ nhận các lệnh cố định trong danh sách (`bindings.py`); phím lấy từ bindings của game (và `config.json`) phía PC. iPad không gửi mã phím.
-- Khi giữ nút (còi), iPad gửi tín hiệu "đang giữ" mỗi 0,3 s. Mất tín hiệu quá 1 s, mất kết nối,
-  hoặc tắt server thì phím được nhả ngay.
+- every key sent;
+- a `WARNING ... foreground window is ...` line when a button was pressed while the game window was not focused;
+- a `Game state: ...` line whenever lights, wipers and similar states change in the game.
 
-## Gỡ bỏ
+## Safety
 
-1. Dừng server (`Ctrl+C`).
-2. Xóa rule firewall (PowerShell Administrator):
+- The server accepts only the fixed list of commands in `bindings.py`. Keys come from the game's bindings and `config.json` on the PC; the iPad never sends key codes.
+- While a button is held (for example the horn), the iPad sends a "still holding" signal every 0.3 s. The key is released at once if:
+  - no signal arrives for 1 s;
+  - the connection drops;
+  - the server stops.
+
+## Uninstall
+
+1. Stop the server (`Ctrl+C`).
+2. Delete the firewall rule (PowerShell as Administrator):
    ```powershell
    netsh advfirewall firewall delete rule name="ETS2 Button Box"
    ```
-3. Gỡ plugin (tắt game trước): `plugin\deploy.bat -Remove`.
-4. Xóa thư mục `buttonbox`. Trên iPad: nhấn giữ biểu tượng → Xóa.
+3. Remove the plugin, with the game closed: `plugin\deploy.bat -Remove`.
+4. Delete the repository folder. On the iPad, press and hold the icon → Remove.
+
+## Third-party code
+
+`third_party/scs-sdk/include` holds the unmodified SCS Software SDK headers, under the licence in `third_party/scs-sdk/LICENSE.txt`.
