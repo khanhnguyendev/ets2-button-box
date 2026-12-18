@@ -1,0 +1,1127 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Button Box">
+<meta name="format-detection" content="telephone=no">
+<meta name="theme-color" content="#0b0e14">
+<title>ETS2 Button Box</title>
+<style>
+  :root {
+    --bg: #0b0e14; --card: #141a23; --line: #232b38; --btn: #161d27; --btn-line: #262f3d; --track: #2a3342;
+    --text: #f3f5f8; --muted: #a3adbb; --dim: #5d6777;
+    --green: #3ddc84; --red: #f0524f; --amber: #f6b22b; --yellow: #f5cf3c; --blue: #4ea3f5; --cyan: #4bcbe2; --steel: #cfd6e0;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body {
+    width: 100%; height: 100%; overflow: hidden; background: var(--bg); color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, sans-serif;
+    -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent;
+    touch-action: none; overscroll-behavior: none; -webkit-text-size-adjust: 100%;
+  }
+  body { position: fixed; inset: 0; }
+  svg { display: block; overflow: visible; }
+  b { font-weight: 800; }
+  .hide { display: none !important; }
+  .num { font-variant-numeric: tabular-nums; }
+
+  #stage { position: absolute; left: 0; top: 0; width: 1180px; height: 820px; transform-origin: 0 0; overflow: hidden; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 16px; position: relative; overflow: hidden; }
+  .lbl { font-size: 12px; color: var(--muted); }
+  .chip { display: flex; align-items: center; gap: 6px; padding: 6px 12px; border-radius: 999px; background: var(--btn); border: 1px solid var(--btn-line); white-space: nowrap; cursor: pointer; }
+
+  /* ---------------- top bar */
+  #top { position: absolute; left: 0; right: 0; top: 0; height: 59px; padding: 0 16px; display: flex; align-items: center; justify-content: space-between; gap: 12px; font-size: 15px; color: var(--muted); }
+  #top .title { font-size: 20px; font-weight: 800; color: var(--text); display: flex; align-items: center; gap: 8px; position: relative; }
+  #mock { display: none; font-size: 11px; font-weight: 800; color: #1a1300; background: var(--amber); padding: 2px 6px; border-radius: 5px; letter-spacing: .6px; }
+  #mock.on { display: inline-block; }
+  #cmderr { display: none; position: absolute; left: 0; top: 30px; font-size: 12px; font-weight: 600; color: #fff; background: #b3261e; padding: 2px 8px; border-radius: 6px; white-space: nowrap; z-index: 5; }
+  #cmderr.on { display: block; }
+  #feechip { color: var(--text); font-size: 14px; font-weight: 700; }
+  #right-top { display: flex; align-items: center; gap: 16px; }
+  #sound { display: flex; align-items: center; gap: 6px; cursor: pointer; }
+  #sound.locked { color: var(--amber); font-weight: 700; }
+  #conn { display: flex; align-items: center; gap: 8px; white-space: nowrap; }
+  #conn i { width: 10px; height: 10px; border-radius: 5px; background: var(--red); display: inline-block; }
+  #conn.ok i { background: var(--green); }
+
+  /* alert banner covers the top bar */
+  #banner { position: absolute; left: 0; right: 0; top: 0; height: 59px; padding: 0 16px; display: flex; align-items: center; gap: 12px; background: #b3261e; color: #fff; z-index: 20; }
+  #banner.warn { background: var(--amber); color: #1a1300; }
+  #banner .t { font-size: 20px; font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #banner .c2 { margin-left: auto; padding: 6px 12px; border-radius: 999px; background: var(--amber); color: #1a1300; font-size: 14px; font-weight: 800; white-space: nowrap; }
+  #banner.warn .c2 { background: rgba(0,0,0,.16); }
+  #banner .more { padding: 6px 12px; border-radius: 999px; background: rgba(255,255,255,.18); font-size: 14px; font-weight: 700; white-space: nowrap; }
+  #banner.warn .more { background: rgba(0,0,0,.12); }
+  #banner .ack { font-size: 12px; opacity: .75; white-space: nowrap; }
+
+  /* toasts */
+  #toasts { position: absolute; top: 71px; right: 16px; width: 360px; display: flex; flex-direction: column; gap: 8px; z-index: 30; pointer-events: none; }
+  /* Toasts never take touches: they sit over the buttons. */
+  .toast { pointer-events: none; padding: 14px 16px; border-radius: 16px; background: #1d2430; border: 1px solid var(--tc); box-shadow: 0 12px 32px rgba(0,0,0,.5); display: flex; gap: 12px; align-items: center; animation: tin .25s ease-out; }
+  @keyframes tin { from { transform: translateY(-8px); opacity: 0; } }
+  .toast .ic { width: 40px; height: 40px; border-radius: 20px; background: var(--tbg); display: flex; align-items: center; justify-content: center; flex: none; }
+  .toast .tt { font-size: 15px; font-weight: 800; }
+  .toast .ts { font-size: 13px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+  /* ---------------- main */
+  #main { position: absolute; top: 59px; left: 16px; right: 16px; bottom: 16px; display: flex; gap: 12px; }
+  #left { width: 468px; display: flex; flex-direction: column; gap: 12px; }
+
+  #cluster { height: 330px; padding: 14px; border-radius: 18px; }
+  #drive, #rev { display: flex; flex-direction: column; gap: 10px; }
+  #drive .row1 { height: 240px; display: flex; gap: 14px; }
+  #side { width: 186px; display: flex; flex-direction: column; gap: 8px; }
+  #gearrow { height: 64px; display: flex; align-items: flex-end; justify-content: space-between; }
+  #gear { font-size: 40px; font-weight: 800; line-height: 1; }
+  #shift { display: flex; align-items: center; gap: 4px; padding: 5px 9px; border-radius: 999px; font-size: 13px; font-weight: 700; }
+  #rpmbox { height: 62px; display: flex; flex-direction: column; gap: 4px; }
+  #segs { display: flex; gap: 4px; height: 20px; }
+  #segs div { flex: 1; border-radius: 3px; background: var(--track); }
+  .scale { display: flex; justify-content: space-between; font-size: 11px; color: var(--muted); }
+  #minis { height: 98px; display: flex; justify-content: space-between; }
+  #minis > div { width: 89px; display: flex; flex-direction: column; align-items: center; gap: 4px; }
+  #stats { height: 50px; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; border-top: 1px solid var(--line); padding-top: 7px; }
+  #stats .lbl { font-size: 11px; }
+  #stats .v { font-size: 19px; font-weight: 800; white-space: nowrap; }
+
+  #rev .hd { height: 28px; display: flex; align-items: center; gap: 10px; font-size: 13px; color: var(--muted); }
+  #rev .pill { display: flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 999px; background: var(--text); color: var(--bg); font-size: 12px; font-weight: 800; letter-spacing: 1px; }
+  #rev .pill i { width: 8px; height: 8px; border-radius: 4px; background: var(--red); }
+  #rev .hd b { color: var(--text); }
+  #rev .body { height: 200px; display: flex; gap: 14px; }
+  #rev .rside { width: 176px; display: flex; flex-direction: column; align-items: center; gap: 6px; }
+  #rchip { width: 100%; padding: 6px 0; border-radius: 10px; text-align: center; font-size: 13px; font-weight: 800; color: var(--bg); }
+  #steer { position: relative; height: 10px; border-radius: 5px; background: var(--track); }
+  #steer .mid { position: absolute; left: 50%; top: -3px; width: 2px; height: 16px; background: var(--dim); }
+  #steerfill { position: absolute; top: 0; height: 10px; border-radius: 5px; background: var(--cyan); }
+  #rhint { height: 52px; padding: 0 14px; border-radius: 12px; display: flex; align-items: center; gap: 12px; border: 1px solid; }
+  #rhint div { font-size: 15px; line-height: 1.3; }
+
+  #lamps { height: 64px; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); align-items: center; }
+  .lamp { display: flex; flex-direction: column; align-items: center; gap: 3px; font-size: 11px; font-weight: 600; color: var(--dim); }
+  .lamp svg { stroke: var(--dim); }
+  .lamp.on { color: var(--text); }
+  .lamp.on svg { stroke: var(--lc); }
+
+  #bars { height: 125px; padding: 12px 16px; display: flex; flex-direction: column; justify-content: space-between; }
+  .bar { display: flex; align-items: center; gap: 12px; font-size: 13px; }
+  .bar .bl { width: 86px; color: var(--muted); }
+  .bar .trk { flex: 1; height: 8px; border-radius: 4px; background: var(--track); overflow: hidden; }
+  .bar .fill { height: 8px; border-radius: 4px; width: 0; background: var(--bc); }
+  .bar .bv { width: 116px; text-align: right; font-weight: 700; white-space: nowrap; }
+
+  #job { flex: 1; padding: 12px 16px; border-radius: 18px; display: flex; flex-direction: column; gap: 8px; color: var(--muted); }
+  #job .route { display: flex; justify-content: space-between; align-items: flex-end; gap: 10px; }
+  #job .src { display: flex; align-items: center; gap: 6px; font-size: 12px; }
+  #job .src i { width: 7px; height: 7px; border-radius: 4px; border: 2px solid var(--muted); }
+  #job .dst { display: flex; align-items: center; gap: 6px; font-size: 20px; font-weight: 800; color: var(--text); line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 270px; }
+  #job .km { font-size: 26px; font-weight: 800; color: var(--text); line-height: 1; text-align: right; white-space: nowrap; }
+  #job .km span { font-size: 15px; color: var(--muted); }
+  #job .left { font-size: 12px; text-align: right; }
+  #job .left b { color: var(--text); }
+  #job .prog { position: relative; height: 6px; border-radius: 3px; background: var(--track); }
+  #job .prog .f { height: 6px; border-radius: 3px; background: var(--green); }
+  #job .prog .m { position: absolute; top: -4px; width: 14px; height: 14px; margin-left: -7px; border-radius: 7px; background: var(--text); border: 3px solid var(--card); }
+  #job .tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+  .tile { padding: 7px 10px; border-radius: 12px; border: 1px solid; }
+  .tile .a { font-size: 11px; white-space: nowrap; }
+  .tile .b { font-size: 16px; font-weight: 800; color: var(--text); white-space: nowrap; }
+  .tile .c { font-size: 11px; font-weight: 700; white-space: nowrap; }
+  #job .foot { font-size: 12px; color: var(--dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #job .foot b { color: var(--muted); }
+  #job .empty { margin: auto; text-align: center; font-size: 16px; }
+  #job .empty div { font-size: 13px; margin-top: 6px; }
+
+  /* ---------------- buttons */
+  #rightcol { flex: 1; display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+  #tabs { height: 48px; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; padding: 4px; border-radius: 14px; }
+  #tabs div { border-radius: 10px; font-size: 15px; font-weight: 700; color: var(--muted); display: flex; align-items: center; justify-content: center; cursor: pointer; white-space: nowrap; }
+  #tabs div.sel { color: var(--text); background: var(--track); }
+  #grid { flex: 1; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); grid-template-rows: repeat(4, minmax(0, 1fr)); gap: 10px; min-height: 0; }
+  #strip { height: 92px; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; }
+  .btn {
+    position: relative; background: var(--btn); border: 1px solid var(--btn-line); border-radius: 16px;
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px;
+    color: var(--text); touch-action: none; cursor: pointer; min-width: 0;
+    transition: transform .06s, filter .06s, background-color .15s, border-color .15s, box-shadow .15s;
+  }
+  .btn svg { stroke: var(--c); fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  .btn .lb { font-size: 17px; font-weight: 800; text-align: center; padding: 0 6px; line-height: 1.2; }
+  .btn .k { font-weight: 500; font-size: 14px; color: var(--muted); white-space: nowrap; }
+  #strip .btn { gap: 6px; }
+  #strip .btn .lb { font-size: 15px; }
+  #strip .btn .k { font-size: 13px; }
+  .btn.lit { background: var(--tint); border-color: var(--c); box-shadow: inset 0 0 0 1px var(--c); }
+  .btn.half { border: 1px dashed var(--c); box-shadow: none; }
+  .btn.horn { background: #2e2412; border-color: #5c4413; }
+  .btn.airhorn { background: #331a1c; border-color: #6b2b2a; }
+  .btn.down { transform: scale(.965); filter: brightness(1.3); }
+  .btn.unbound { opacity: .38; }
+  .btn.unbound .k { display: block; font-size: 12px; margin-top: 2px; }
+
+  /* ---------------- fee screen */
+  #fees { position: absolute; inset: 0; background: var(--bg); z-index: 40; }
+  #fees .top { height: 59px; padding: 0 16px; display: flex; align-items: center; gap: 20px; font-size: 15px; color: var(--muted); }
+  #fees .back { display: flex; align-items: center; gap: 6px; padding: 8px 14px 8px 10px; border-radius: 12px; background: var(--btn); border: 1px solid var(--btn-line); color: var(--text); font-weight: 700; cursor: pointer; }
+  #fees h1 { font-size: 20px; font-weight: 800; color: var(--text); }
+  #fees .seg { display: flex; padding: 3px; border-radius: 12px; background: var(--card); border: 1px solid var(--line); }
+  #fees .seg div { padding: 7px 14px; border-radius: 9px; font-size: 14px; font-weight: 600; color: var(--muted); cursor: pointer; }
+  #fees .seg div.sel { background: var(--track); color: var(--text); font-weight: 700; }
+  #fees .since { margin-left: auto; font-size: 13px; }
+  #fees .body { position: absolute; top: 59px; left: 16px; right: 16px; bottom: 16px; display: flex; flex-direction: column; gap: 12px; }
+  #fees .kpis { height: 104px; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+  #fees .kpi { padding: 14px 18px; }
+  #fees .kpi .a { font-size: 13px; color: var(--muted); }
+  #fees .kpi .b { font-size: 32px; font-weight: 800; margin-top: 4px; white-space: nowrap; }
+  #fees .kpi .c { font-size: 12px; color: var(--dim); white-space: nowrap; }
+  #fees .lower { flex: 1; display: flex; gap: 12px; min-height: 0; }
+  #fees .lcol { width: 468px; display: flex; flex-direction: column; gap: 12px; }
+  #fees .box { padding: 16px 18px; border-radius: 18px; display: flex; flex-direction: column; gap: 14px; }
+  #fees h2 { font-size: 16px; font-weight: 800; }
+  #fees .cat .r { display: flex; justify-content: space-between; font-size: 14px; margin-bottom: 6px; }
+  #fees .cat .r span { display: flex; align-items: center; gap: 8px; }
+  #fees .cat .sw { width: 10px; height: 10px; border-radius: 3px; }
+  #fees .cat .trk { height: 8px; border-radius: 4px; background: var(--track); overflow: hidden; }
+  #fees .cat .trk div { height: 8px; border-radius: 4px; }
+  #fees .fine { display: flex; align-items: center; gap: 10px; font-size: 14px; }
+  #fees .fine .n { min-width: 30px; padding: 2px 0; border-radius: 8px; background: #331a1c; color: var(--red); font-weight: 800; text-align: center; }
+  #fees .fine .l { flex: 1; }
+  #fees .tip { margin-top: auto; padding: 10px 12px; border-radius: 12px; background: var(--btn); border: 1px solid var(--btn-line); font-size: 13px; line-height: 1.45; color: var(--steel); }
+  #fees .hist { flex: 1; padding: 16px 6px 6px; border-radius: 18px; display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+  #fees .hist .h { padding: 0 12px; display: flex; justify-content: space-between; align-items: baseline; }
+  #fees .hist .h span { font-size: 12px; color: var(--dim); }
+  .t { border-collapse: separate; border-spacing: 0; width: 100%; font-size: 13px; table-layout: fixed; }
+  .t th, .t td { padding: 0 12px; height: 38px; border-bottom: 1px solid var(--line); text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .t thead th { height: 34px; font-size: 11px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: .5px; }
+  .t tbody tr:last-child td { border-bottom: none; }
+  .t .amt { text-align: right; font-weight: 800; }
+  .empty-h { padding: 40px 12px; text-align: center; color: var(--muted); font-size: 15px; }
+
+  #dbg { position: fixed; left: 4px; bottom: 4px; z-index: 99; margin: 0; padding: 6px 8px; max-width: 60vw;
+         font: 11px/1.35 ui-monospace, Menlo, monospace; color: #9ef0b5; background: rgba(0,0,0,.82); border-radius: 6px; pointer-events: none; white-space: pre; }
+</style>
+</head>
+<body>
+<div id="stage">
+  <header id="top">
+    <div class="title">ETS2 Button Box <span id="mock">MOCK</span><span id="cmderr"></span></div>
+    <div id="clock">Chưa có dữ liệu</div>
+    <div id="temps">Nhiệt độ dầu — · Nước —</div>
+    <div class="chip" id="feechip"></div>
+    <div id="right-top">
+      <div id="sound" class="locked"></div>
+      <div id="conn"><i></i><span>Đang kết nối…</span></div>
+    </div>
+  </header>
+  <div id="banner" class="hide"></div>
+  <div id="toasts"></div>
+
+  <div id="main">
+    <section id="left">
+      <div class="card" id="cluster">
+        <div id="drive">
+          <div class="row1">
+            <svg id="speedo" width="240" height="240" viewBox="0 0 240 240"></svg>
+            <div id="side">
+              <div id="gearrow">
+                <div><div class="lbl">Số</div><div id="gear">—</div></div>
+                <div id="shift"></div>
+              </div>
+              <div id="rpmbox">
+                <div style="display:flex;justify-content:space-between;align-items:baseline"><span class="lbl">Vòng tua</span><span id="rpm" class="num" style="font-size:18px;font-weight:800">—</span></div>
+                <div id="segs"></div>
+                <div class="scale"><span>0</span><span>1000</span><span>2000</span><span>×1 v/ph</span></div>
+              </div>
+              <div id="minis">
+                <div><svg id="gsvg" width="76" height="76" viewBox="0 0 76 76"></svg><div class="lbl">Lực G <b id="gval">—</b></div></div>
+                <div><svg id="asvg" width="76" height="76" viewBox="0 0 76 76"></svg><div class="lbl">Khí phanh</div></div>
+              </div>
+            </div>
+          </div>
+          <div id="stats">
+            <div><div class="lbl">Cruise</div><div class="v" id="sCruise">—</div></div>
+            <div><div class="lbl">Hãm phụ</div><div class="v" id="sRet">—</div></div>
+            <div><div class="lbl">Phanh động cơ</div><div class="v" id="sMotor">—</div></div>
+            <div><div class="lbl">Còn chạy được</div><div class="v" id="sRange" style="color:var(--amber)">—</div></div>
+          </div>
+        </div>
+        <div id="rev" class="hide">
+          <div class="hd">
+            <span class="pill"><i></i>ĐANG LÙI</span>
+            <span>Số <b id="rGear">—</b></span>
+            <span>Tốc độ <b id="rSpeed">—</b></span>
+            <span style="margin-left:auto">Giới hạn <b>35°</b></span>
+          </div>
+          <div class="body">
+            <svg id="rsvg" width="250" height="200" viewBox="0 0 250 200" style="border-radius:14px;background:#0f141c;overflow:hidden"></svg>
+            <div class="rside">
+              <svg id="rgauge" width="176" height="104" viewBox="0 0 176 104"></svg>
+              <div id="rchip"></div>
+              <div style="width:100%;display:flex;flex-direction:column;gap:5px;margin-top:4px">
+                <div style="display:flex;justify-content:space-between" class="lbl"><span>Vô lăng</span><b id="steerTxt" style="color:var(--text)">—</b></div>
+                <div id="steer"><div class="mid"></div><div id="steerfill"></div></div>
+              </div>
+            </div>
+          </div>
+          <div id="rhint"></div>
+        </div>
+      </div>
+      <div class="card" id="lamps"></div>
+      <div class="card" id="bars"></div>
+      <div class="card" id="job"></div>
+    </section>
+    <section id="rightcol">
+      <div class="card" id="tabs"></div>
+      <div id="grid"></div>
+      <div id="strip"></div>
+    </section>
+  </div>
+
+  <div id="fees" class="hide">
+    <div class="top">
+      <div class="back" id="feeBack"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>Bảng lái</div>
+      <h1>Thống kê phí</h1>
+      <div class="seg" id="feeSeg"></div>
+      <div class="since" id="feeSince"></div>
+    </div>
+    <div class="body" id="feeBody"></div>
+  </div>
+</div>
+
+<script>
+"use strict";
+/* ============================================================ config */
+let KEYS = /*__KEYS__*/null || {};  // button -> key label from the game's bindings, null = not bound
+const qs = new URLSearchParams(location.search);
+let token = qs.get("t") || localStorage.getItem("bb_token") || "";
+if (qs.get("t")) localStorage.setItem("bb_token", token);
+const clientId = Array.from(crypto.getRandomValues(new Uint8Array(12)), b => b.toString(16).padStart(2, "0")).join("");
+const $ = id => document.getElementById(id);
+const has = v => v !== undefined && v !== null;
+const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+function esc(s) { return String(s ?? "").replace(/[&<>"]/g, ch => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[ch])); }
+
+const C = { green: "#3ddc84", red: "#f0524f", amber: "#f6b22b", yellow: "#f5cf3c", blue: "#4ea3f5", cyan: "#4bcbe2", steel: "#cfd6e0", white: "#f3f5f8", dim: "#5d6777", track: "#2a3342" };
+const TINT = { [C.green]: "#1c2d22", [C.yellow]: "#2a2a18", [C.blue]: "#17263a", [C.cyan]: "#15292e", [C.red]: "#331a1c", [C.amber]: "#2e2412", [C.steel]: "#232b38", [C.white]: "#232b38" };
+
+/* Icons: 24x24 stroked paths */
+const I = {
+  left: "M11 5 4 12l7 7v-4h9V9h-9z", right: "M13 5l7 7-7 7v-4H4V9h9z", hazard: "M12 3 22 20H2z M12 9l5 9H7z",
+  beacon: "M6 18a6 6 0 0 1 12 0z M4 21h16 M12 3v3 M4.5 7.5l2 2 M19.5 7.5l-2 2",
+  low: "M14 6c4 0 7 2.5 7 6s-3 6-7 6z M3 9l8-1.5 M3 13l8-1.5 M3 17l8-1.5", high: "M14 6c4 0 7 2.5 7 6s-3 6-7 6z M3 8h8 M3 12h8 M3 16h8",
+  wiper: "M3 10a13 13 0 0 1 18 0l-9 9z M12 19l4-12", cruise: "M4 17a8 8 0 1 1 16 0 M12 15l4-5", power: "M12 3v8 M7 6a8 8 0 1 0 10 0",
+  park: "M4 12a8 8 0 1 0 16 0a8 8 0 1 0-16 0 M10 16V8h2.5a2.2 2.2 0 0 1 0 4.4H10", horn: "M3 10v4h4l6 4V6L7 10z M16 9a4 4 0 0 1 0 6 M19 7a7 7 0 0 1 0 10",
+  air: "M3 9v5h3l11 4V5L6 9z M7 14v4h3v-3 M20 8v7", diff: "M3 6v12 M21 6v12 M3 12h18 M9.5 9h5v6h-5z",
+  lift: "M3 15h18 M5 19a2 2 0 1 0 4 0a2 2 0 1 0-4 0 M15 19a2 2 0 1 0 4 0a2 2 0 1 0-4 0 M12 11V3 M9 6l3-3 3 3",
+  motor: "M4 9h3l2-2h5l2 2h3v8H6l-2-2z M12 10v5 M9.5 12.5 12 15l2.5-2.5", engine: "M4 10h3l2-2h6l2 2h2v6h-3l-2 2H8l-2-2H4z",
+  warn: "M4 12a8 8 0 1 0 16 0a8 8 0 1 0-16 0 M12 8v5 M12 16v.5",
+  lane: "M6 3 4 21 M18 3l2 18 M12 4v3 M12 10v3 M12 16v3",
+  bulb: "M9 18h6 M10 21h4 M12 3a6 6 0 0 0-4 10.5V16h8v-2.5A6 6 0 0 0 12 3z",
+  trailer: "M2 6h14v10H2z M16 10h3l3 3v3h-6 M5 19a1.5 1.5 0 1 0 0.01 0 M18 19a1.5 1.5 0 1 0 0.01 0",
+  receipt: "M6 3h9l3 3v15H6z M9 10h6 M9 14h6 M9 18h3", sound: "M3 10v4h4l6 4V6L7 10z M16 9a4 4 0 0 1 0 6 M19 7a7 7 0 0 1 0 10",
+  mute: "M3 10v4h4l6 4V6L7 10z M16 9l5 6 M21 9l-5 6", alert: "M12 3 22 20H2z M12 10v4 M12 17v.5",
+  check: "M5 12l5 5 9-10", up: "M12 19V5 M6 11l6-6 6 6", down: "M12 5v14 M6 13l6 6 6-6",
+  coin: "M4 12a8 8 0 1 0 16 0a8 8 0 1 0-16 0 M12 7v10 M9.5 9.5h4a1.8 1.8 0 0 1 0 3.5h-3a1.8 1.8 0 0 0 0 3.5h4",
+  ship: "M3 15l2 5h14l2-5z M6 15V9h12v6 M12 4v5", train: "M6 3h12v13H6z M6 10h12 M8 20l2-4 M16 20l-2-4", box: "M3 7l9-4 9 4v10l-9 4-9-4z M3 7l9 4 9-4 M12 11v10",
+  x: "M6 6l12 12 M18 6 6 18",
+};
+const svgIcon = (d, size, stroke, sw = 2) => `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="${stroke}" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${d}"/></svg>`;
+
+/* ============================================================ formatting */
+const DAYS = ["Thứ Hai", "Thứ Ba", "Thứ Tư", "Thứ Năm", "Thứ Sáu", "Thứ Bảy", "Chủ Nhật"];
+const DAYS_SHORT = ["T2", "T3", "T4", "T5", "T6", "T7", "CN"];
+const pad = n => String(n).padStart(2, "0");
+const hhmm = m => `${pad(Math.floor(m / 60) % 24)}:${pad(m % 60)}`;
+const dayOf = m => DAYS[Math.floor(m / 1440) % 7];  // assumes game day 0 = Monday (unverified)
+const fmtNum = (v, dp = 0) => Number(v).toLocaleString("vi-VN", { maximumFractionDigits: dp });
+function dur(min) {  // "3 giờ 10 phút"
+  min = Math.max(0, Math.round(min));
+  const h = Math.floor(min / 60), m = min % 60;
+  return h ? (m ? `${h} giờ ${m} phút` : `${h} giờ`) : `${m} phút`;
+}
+function durShort(min) {  // "3 giờ 10"
+  min = Math.max(0, Math.round(min));
+  const h = Math.floor(min / 60), m = min % 60;
+  return h ? (m ? `${h} giờ ${pad(m)}` : `${h} giờ`) : `${m} phút`;
+}
+function gearText(g, shifter) {
+  if (!has(g)) return "—";
+  if (g === 0) return "N";
+  if (g < 0) return "R" + (-g);
+  return (shifter === "automatic" || shifter === "arcade") ? "D" + g : String(g);
+}
+let CUR = "€";
+const money = v => CUR + fmtNum(Math.abs(v));
+
+/* ============================================================ SVG helpers */
+const pt = (cx, cy, r, a) => { const t = a * Math.PI / 180; return [+(cx + r * Math.sin(t)).toFixed(1), +(cy - r * Math.cos(t)).toFixed(1)]; };
+function arc(cx, cy, r, a0, a1) {
+  if (a1 - a0 < 0.5) return "";
+  const p = pt(cx, cy, r, a0), q = pt(cx, cy, r, a1);
+  return `M${p[0]} ${p[1]}A${r} ${r} 0 ${a1 - a0 > 180 ? 1 : 0} 1 ${q[0]} ${q[1]}`;
+}
+const SVGNS = "http://www.w3.org/2000/svg";
+function S(parent, tag, attrs, text) {
+  const n = document.createElementNS(SVGNS, tag);
+  for (const k in attrs) n.setAttribute(k, attrs[k]);
+  if (text !== undefined) n.textContent = text;
+  parent.appendChild(n);
+  return n;
+}
+
+/* ============================================================ speedometer */
+const SP_MAX = 120;
+const spAng = v => -135 + 270 * clamp(v, 0, SP_MAX) / SP_MAX;
+const sp = (() => {
+  const g = $("speedo");
+  S(g, "path", { d: arc(120, 120, 100, -135, 135), fill: "none", stroke: C.track, "stroke-width": 12, "stroke-linecap": "round" });
+  const green = S(g, "path", { d: "", fill: "none", stroke: C.green, "stroke-width": 12, "stroke-linecap": "round" });
+  const red = S(g, "path", { d: "", fill: "none", stroke: C.red, "stroke-width": 12, "stroke-linecap": "round" });
+  for (let v = 0; v <= SP_MAX; v += 10) {
+    const major = v % 20 === 0, a = spAng(v);
+    const p1 = pt(120, 120, 90, a), p2 = pt(120, 120, major ? 80 : 85, a), lp = pt(120, 120, 67, a);
+    S(g, "line", { x1: p1[0], y1: p1[1], x2: p2[0], y2: p2[1], stroke: major ? C.steel : C.dim, "stroke-width": major ? 2 : 1.5, "stroke-linecap": "round" });
+    if (major) S(g, "text", { x: lp[0], y: lp[1] + 4, fill: "#a3adbb", "font-size": 12, "text-anchor": "middle" }, String(v));
+  }
+  const lim = S(g, "line", { stroke: C.red, "stroke-width": 4, "stroke-linecap": "round" });
+  const cruise = S(g, "text", { x: 120, y: 84, fill: C.cyan, "font-size": 12, "font-weight": 700, "text-anchor": "middle", "letter-spacing": 1 }, "");
+  const num = S(g, "text", { x: 120, y: 132, fill: C.white, "font-size": 60, "font-weight": 800, "text-anchor": "middle", class: "num" }, "—");
+  S(g, "text", { x: 120, y: 156, fill: "#a3adbb", "font-size": 13, "text-anchor": "middle" }, "km/h");
+  const sign = S(g, "g", {});
+  const signC = S(sign, "circle", { cx: 120, cy: 208, r: 23, fill: "#fff", stroke: "#e5322d", "stroke-width": 5 });
+  const signT = S(sign, "text", { x: 120, y: 215, fill: "#111", "font-size": 19, "font-weight": 800, "text-anchor": "middle" }, "");
+  return { green, red, lim, cruise, num, sign, signC, signT };
+})();
+function renderSpeed(d) {
+  const speed = d && has(d.speed) ? Math.abs(d.speed) : null;
+  const limit = d && d.speedLimit > 0 ? Math.round(d.speedLimit) : null;
+  const over = has(speed) && limit && speed > limit + SPEED_TOL;
+  sp.num.textContent = has(speed) ? Math.round(speed) : "—";
+  sp.num.setAttribute("fill", over ? C.red : C.white);
+  sp.green.setAttribute("d", has(speed) ? arc(120, 120, 100, -135, spAng(over ? limit : speed)) : "");
+  sp.red.setAttribute("d", over ? arc(120, 120, 100, spAng(limit), spAng(speed)) : "");
+  sp.sign.style.display = limit ? "" : "none";
+  sp.lim.style.display = limit ? "" : "none";
+  if (limit) {
+    const a = pt(120, 120, 88, spAng(limit)), b = pt(120, 120, 112, spAng(limit));
+    sp.lim.setAttribute("x1", a[0]); sp.lim.setAttribute("y1", a[1]); sp.lim.setAttribute("x2", b[0]); sp.lim.setAttribute("y2", b[1]);
+    sp.signT.textContent = limit;
+    sp.signC.setAttribute("stroke-width", over ? 7 : 5);
+  }
+  sp.cruise.textContent = d && d.cruise > 0 ? `CRUISE ${Math.round(d.cruise)}` : "";
+}
+
+/* ============================================================ rpm, shift, G, air */
+const SEGS = Array.from({ length: 10 }, () => $("segs").appendChild(document.createElement("div")));
+const SHIFT_UP_RPM = 1700, SHIFT_DOWN_RPM = 1000;  // unverified comfort band for ETS2 diesel engines
+function renderRpm(d) {
+  const rpm = d && has(d.rpm) ? d.rpm : null;
+  $("rpm").textContent = has(rpm) ? fmtNum(rpm) : "—";
+  SEGS.forEach((s, i) => {
+    const lo = i * 250;
+    s.style.background = !has(rpm) || rpm <= lo ? C.track : lo < 1500 ? C.green : lo < 2000 ? C.amber : C.red;
+  });
+  const sh = $("shift");
+  let p = null;
+  if (d && has(rpm) && has(d.gear)) {
+    const manual = d.shifter === "manual" || d.shifter === "hshifter";
+    if (!manual) p = { t: "Tự động", c: "#a3adbb", bg: "#1d2430", d: I.check };
+    else if (d.gear > 0 && rpm > SHIFT_UP_RPM) p = { t: "Lên số", c: "#0b0e14", bg: C.green, d: I.up };
+    else if (d.gear > 1 && rpm < SHIFT_DOWN_RPM && Math.abs(d.speed || 0) > 15) p = { t: "Xuống số", c: "#0b0e14", bg: C.amber, d: I.down };
+    else p = { t: "Tốt", c: C.green, bg: "#16301f", d: I.check };
+  }
+  sh.style.visibility = p ? "" : "hidden";
+  if (p) {
+    sh.style.color = p.c; sh.style.background = p.bg;
+    sh.innerHTML = svgIcon(p.d, 14, "currentColor", 3) + p.t;
+  }
+  $("gear").textContent = d ? gearText(d.gear, d.shifter) : "—";
+}
+
+const gG = (() => {
+  const g = $("gsvg");
+  S(g, "circle", { cx: 38, cy: 38, r: 34, fill: "none", stroke: C.track, "stroke-width": 2 });
+  S(g, "circle", { cx: 38, cy: 38, r: 17, fill: "none", stroke: C.track, "stroke-width": 1.5 });
+  S(g, "path", { d: "M38 6v64 M6 38h64", stroke: "#232b38", "stroke-width": 1.5 });
+  return S(g, "circle", { cx: 38, cy: 38, r: 6, fill: C.dim });
+})();
+let gSmooth = null;
+function renderG(d) {
+  if (!d || !d.accel) { gSmooth = null; gG.setAttribute("fill", C.dim); gG.setAttribute("cx", 38); gG.setAttribute("cy", 38); $("gval").textContent = "—"; return; }
+  const raw = [d.accel[0] / 9.81, d.accel[2] / 9.81];  // lateral (x right), longitudinal (z backward)
+  gSmooth = gSmooth ? [gSmooth[0] + (raw[0] - gSmooth[0]) * 0.35, gSmooth[1] + (raw[1] - gSmooth[1]) * 0.35] : raw;
+  // The dot shows the force the driver feels: opposite to the acceleration.
+  // Braking (acceleration backward, +z) pushes forward: dot goes up.
+  let fx = -gSmooth[0], fy = -gSmooth[1];
+  const m = Math.hypot(fx, fy), k = m > 0.5 ? 0.5 / m : 1;
+  gG.setAttribute("cx", (38 + fx * k / 0.5 * 32).toFixed(1));
+  gG.setAttribute("cy", (38 + fy * k / 0.5 * 32).toFixed(1));
+  const c = m > 0.3 ? C.amber : C.green;
+  gG.setAttribute("fill", c);
+  $("gval").textContent = m.toFixed(2);
+  $("gval").style.color = c;
+}
+
+const AIR_MAX = 12;
+const airAng = b => -135 + 270 * clamp(b, 0, AIR_MAX) / AIR_MAX;
+const aG = (() => {
+  const g = $("asvg");
+  S(g, "path", { d: arc(38, 38, 32, -135, 135), fill: "none", stroke: C.track, "stroke-width": 7, "stroke-linecap": "round" });
+  const val = S(g, "path", { d: "", fill: "none", stroke: C.blue, "stroke-width": 7, "stroke-linecap": "round" });
+  const warn = S(g, "line", { stroke: C.amber, "stroke-width": 3 });
+  const txt = S(g, "text", { x: 38, y: 42, fill: C.white, "font-size": 16, "font-weight": 800, "text-anchor": "middle" }, "—");
+  S(g, "text", { x: 38, y: 58, fill: "#a3adbb", "font-size": 10, "text-anchor": "middle" }, "bar");
+  return { val, warn, txt };
+})();
+function renderAir(d) {
+  const p = d && has(d.airPressure) ? d.airPressure : null;
+  aG.txt.textContent = has(p) ? p.toFixed(1) : "—";
+  const low = has(p) && (d.airWarn || (d.airWarnLevel > 0 && p < d.airWarnLevel));
+  aG.val.setAttribute("d", has(p) ? arc(38, 38, 32, -135, airAng(p)) : "");
+  aG.val.setAttribute("stroke", low ? C.red : C.blue);
+  const w = d && d.airWarnLevel > 0 ? d.airWarnLevel : null;
+  aG.warn.style.display = w ? "" : "none";
+  if (w) {
+    const a = pt(38, 38, 26, airAng(w)), b = pt(38, 38, 38, airAng(w));
+    aG.warn.setAttribute("x1", a[0]); aG.warn.setAttribute("y1", a[1]); aG.warn.setAttribute("x2", b[0]); aG.warn.setAttribute("y2", b[1]);
+  }
+}
+
+function renderStats(d) {
+  const sc = $("sCruise");
+  if (d && has(d.cruise)) { sc.textContent = d.cruise > 0 ? `${Math.round(d.cruise)} km/h` : "Tắt"; sc.style.color = d.cruise > 0 ? C.cyan : C.white; }
+  else { sc.textContent = "—"; sc.style.color = C.white; }
+  $("sRet").textContent = d && has(d.retarder) && has(d.retarderSteps) ? (d.retarderSteps > 0 ? `${d.retarder}/${d.retarderSteps}` : "Không có") : "—";
+  const mb = $("sMotor");
+  mb.textContent = d && has(d.motorBrake) ? (d.motorBrake ? "Bật" : "Tắt") : "—";
+  mb.style.color = d && d.motorBrake ? C.cyan : C.white;
+  $("sRange").textContent = d && has(d.fuelRange) ? `${fmtNum(d.fuelRange)} km` : "—";
+}
+
+/* ============================================================ reversing assist */
+const HITCH_OK = 35, HITCH_WARN = 50;  // degrees; unverified comfort limits
+const rv = (() => {
+  const g = $("rsvg");
+  const sector = (a0, a1, fill, op) => {
+    const p = pt(125, 145, 132, a0), q = pt(125, 145, 132, a1);
+    S(g, "path", { d: `M125 145L${p[0]} ${p[1]}A132 132 0 0 1 ${q[0]} ${q[1]}Z`, fill, "fill-opacity": op });
+  };
+  sector(-60, -50, C.red, .16); sector(50, 60, C.red, .16);
+  sector(-50, -35, C.amber, .14); sector(35, 50, C.amber, .14);
+  sector(-35, 35, C.green, .08);
+  const path = S(g, "path", { d: "", fill: "none", "stroke-width": 3, "stroke-dasharray": "7 6", "stroke-linecap": "round" });
+  const tr = S(g, "g", {});
+  const body = S(tr, "rect", { x: 106, y: 27, width: 38, height: 118, rx: 5, fill: "#1d2532", "stroke-width": 2.5 });
+  [[102, 40], [142, 40], [102, 58], [142, 58]].forEach(([x, y]) => S(tr, "rect", { x, y, width: 6, height: 14, rx: 2, fill: C.dim }));
+  S(g, "rect", { x: 107, y: 139, width: 36, height: 56, rx: 6, fill: "#161d27", stroke: C.steel, "stroke-width": 2 });
+  S(g, "rect", { x: 107, y: 177, width: 36, height: 18, rx: 5, fill: C.steel });
+  const harc = S(g, "path", { d: "", fill: "none", "stroke-width": 3, "stroke-linecap": "round" });
+  const dot = S(g, "circle", { cx: 125, cy: 145, r: 5, stroke: "#0f141c", "stroke-width": 2 });
+
+  const gg = $("rgauge");
+  const ga = deg => -deg * 1.5;  // positive hitch (tail left) is drawn on the left
+  const gArc = (d0, d1, c) => S(gg, "path", { d: arc(88, 92, 72, Math.min(ga(d0), ga(d1)), Math.max(ga(d0), ga(d1))), fill: "none", stroke: c, "stroke-width": 10 });
+  gArc(60, 50, C.red); gArc(50, 35, C.amber); gArc(35, -35, C.green); gArc(-35, -50, C.amber); gArc(-50, -60, C.red);
+  const needle = S(gg, "line", { stroke: C.white, "stroke-width": 5, "stroke-linecap": "round" });
+  const deg = S(gg, "text", { x: 88, y: 72, "font-size": 30, "font-weight": 800, "text-anchor": "middle" }, "—");
+  S(gg, "text", { x: 6, y: 102, fill: C.dim, "font-size": 10 }, "trái");
+  S(gg, "text", { x: 170, y: 102, fill: C.dim, "font-size": 10, "text-anchor": "end" }, "phải");
+  return { path, tr, body, harc, dot, needle, deg, ga };
+})();
+function renderReverse(d) {
+  const ha = clamp(d.hitch, -60, 60), absA = Math.abs(d.hitch);
+  const zc = absA < HITCH_OK ? C.green : absA < HITCH_WARN ? C.amber : C.red;
+  $("rGear").textContent = gearText(d.gear, d.shifter);
+  $("rSpeed").textContent = has(d.speed) ? `${Math.round(Math.abs(d.speed))} km/h` : "—";
+  rv.tr.setAttribute("transform", `rotate(${-ha} 125 145)`);
+  rv.body.setAttribute("stroke", zc);
+  // The trailer's current axis, extended behind it (no prediction).
+  const a = pt(125, 145, 118, -ha), b = pt(125, 145, 200, -ha);
+  rv.path.setAttribute("d", `M${a[0]} ${a[1]}L${b[0]} ${b[1]}`);
+  rv.path.setAttribute("stroke", zc);
+  rv.harc.setAttribute("d", Math.abs(ha) < 0.5 ? "" : arc(125, 145, 34, Math.min(0, -ha), Math.max(0, -ha)));
+  rv.harc.setAttribute("stroke", zc);
+  rv.dot.setAttribute("fill", zc);
+  const n0 = pt(88, 92, 58, rv.ga(ha)), n1 = pt(88, 92, 86, rv.ga(ha));
+  rv.needle.setAttribute("x1", n0[0]); rv.needle.setAttribute("y1", n0[1]); rv.needle.setAttribute("x2", n1[0]); rv.needle.setAttribute("y2", n1[1]);
+  rv.deg.textContent = Math.round(absA) + "°";
+  rv.deg.setAttribute("fill", zc);
+  const side = absA < 1 ? "thẳng" : d.hitch > 0 ? "lệch trái" : "lệch phải";
+  const chip = $("rchip");
+  chip.textContent = absA < HITCH_OK ? `AN TOÀN · ${side}` : absA < HITCH_WARN ? "GẦN GIỚI HẠN" : "SẮP GÃY KHÚC";
+  chip.style.background = zc;
+  // Steering: positive = counterclockwise = left.
+  const st = has(d.steer) ? clamp(d.steer, -1, 1) * 100 : null;
+  $("steerTxt").textContent = !has(st) ? "—" : Math.abs(st) < 2 ? "thẳng" : `${st > 0 ? "trái" : "phải"} ${Math.round(Math.abs(st))}%`;
+  const f = $("steerfill");
+  if (has(st)) { f.style.display = ""; f.style.left = (st > 0 ? 50 - st / 2 : 50) + "%"; f.style.width = Math.abs(st) / 2 + "%"; }
+  else f.style.display = "none";
+  const bad = absA >= HITCH_WARN, h = $("rhint");
+  h.style.background = bad ? "#331a1c" : "#15292e";
+  h.style.borderColor = bad ? C.red : "#2b5f6b";
+  const ic = bad ? C.red : C.cyan;
+  h.innerHTML = svgIcon("M4 12a8 8 0 1 0 16 0a8 8 0 1 0-16 0 M12 4v5 M4.5 14l5-2 M19.5 14l-5-2 M12 12v.5", 26, ic, 2.2) +
+    (bad ? `<div>Sắp gãy khúc. <b style="color:${ic}">Dừng lại, tiến lên cho rơ-moóc thẳng rồi lùi tiếp.</b></div>`
+         : `<div>Muốn đuôi rơ-moóc sang phải: <b style="color:${ic}">đánh lái sang TRÁI.</b></div>`);
+}
+
+/* ============================================================ lamps, bars */
+const LAMPS = [
+  { id: "blink", lb: "Xi nhan", d: I.left, c: C.green }, { id: "low", lb: "Đèn cốt", d: I.low, c: C.yellow },
+  { id: "high", lb: "Đèn pha", d: I.high, c: C.blue }, { id: "pb", lb: "Phanh tay", d: I.park, c: C.red },
+  { id: "eng", lb: "Lỗi máy", d: I.engine, c: C.amber }, { id: "air", lb: "Khí phanh", d: I.warn, c: C.red },
+];
+LAMPS.forEach(l => {
+  const e = document.createElement("div");
+  e.className = "lamp"; e.style.setProperty("--lc", l.c);
+  e.innerHTML = svgIcon(l.d, 22, "currentColor") + l.lb;
+  l.el = e; l.path = e.querySelector("path");
+  $("lamps").appendChild(e);
+});
+function renderLamps(d) {
+  const L = d || {};
+  const bl = !!L.blinkL, br = !!L.blinkR;
+  LAMPS[0].path.setAttribute("d", br && !bl ? I.right : I.left);
+  const on = { blink: bl || br, low: !!L.lowBeam, high: !!L.highBeam, pb: !!L.parkBrake, eng: !!L.engineWarn, air: !!(L.airWarn || L.airEmergency) };
+  LAMPS.forEach(l => l.el.classList.toggle("on", on[l.id]));
+}
+
+const BARS = [
+  { lb: "Nhiên liệu", c: C.amber }, { lb: "AdBlue", c: C.blue }, { lb: "Hư hại xe", c: C.red }, { lb: "Hư hại hàng", c: C.red },
+];
+BARS.forEach(b => {
+  const e = document.createElement("div");
+  e.className = "bar"; e.style.setProperty("--bc", b.c);
+  e.innerHTML = `<span class="bl">${b.lb}</span><div class="trk"><div class="fill"></div></div><span class="bv num">—</span>`;
+  b.fill = e.querySelector(".fill"); b.val = e.querySelector(".bv");
+  $("bars").appendChild(e);
+});
+function setBar(i, frac, text) {
+  const b = BARS[i];
+  b.fill.style.width = has(frac) ? (clamp(frac, 0, 1) * 100).toFixed(1) + "%" : "0";
+  b.val.textContent = has(text) ? text : "—";
+}
+function renderBars(d) {
+  if (!d) { BARS.forEach((_, i) => setBar(i, null, null)); return; }
+  const fuelTxt = has(d.fuel) ? `${fmtNum(d.fuel)} L` + (has(d.fuelRange) ? ` · ${fmtNum(d.fuelRange)} km` : "") : null;
+  setBar(0, has(d.fuel) && d.fuelCap > 0 ? d.fuel / d.fuelCap : null, fuelTxt);
+  setBar(1, has(d.adblue) && d.adblueCap > 0 ? d.adblue / d.adblueCap : null, has(d.adblue) ? `${fmtNum(d.adblue)} L` : null);
+  setBar(2, d.truckDamage, has(d.truckDamage) ? `${Math.round(d.truckDamage * 100)}%` : null);
+  setBar(3, d.job ? d.cargoDamage : null, has(d.cargoDamage) && d.job ? `${Math.round(d.cargoDamage * 100)}%` : null);
+}
+
+/* ============================================================ job card */
+const ZONE = { ok: [C.green, "#16221b", "#24452f"], warn: [C.amber, "#2a2212", "#5c4413"], bad: [C.red, "#2d1718", "#6b2b2a"], none: ["#a3adbb", "#161d27", "#262f3d"] };
+/* Trip facts shared by the job card and the alerts. navigation.time is taken
+   as game seconds (unverified). */
+function trip(d) {
+  const t = {};
+  if (!d || !d.job) return t;
+  t.km = d.navDist > 0 ? d.navDist / 1000 : null;
+  t.eta = d.navTime > 0 ? d.navTime / 60 : null;  // game minutes
+  if (has(d.job.deadline) && has(d.gameTime)) {
+    t.untilDeadline = d.job.deadline - d.gameTime;
+    if (has(t.eta)) t.margin = t.untilDeadline - t.eta;
+  }
+  if (has(d.restStop) && has(t.eta)) t.restBefore = d.restStop < t.eta;
+  if (has(d.fuelRange) && has(t.km)) t.fuelShort = d.fuelRange < t.km;
+  return t;
+}
+function renderJob(d) {
+  const box = $("job");
+  if (!d) { box.innerHTML = `<div class="empty">Chưa có dữ liệu</div>`; return; }
+  if (!("job" in d)) { box.innerHTML = `<div class="empty">—</div>`; return; }
+  const j = d.job;
+  if (!j) {
+    box.innerHTML = `<div class="empty">Không có việc đang chạy` +
+      (has(d.restStop) ? `<div>Cần nghỉ sau <b style="color:var(--text)">${dur(d.restStop)}</b></div>` : "") + `</div>`;
+    return;
+  }
+  const t = trip(d);
+  const prog = j.plannedKm > 0 && has(t.km) ? clamp(1 - t.km / j.plannedKm, 0, 1) : null;
+  const tiles = [];
+  // Delivery deadline
+  if (has(j.deadline)) {
+    const lbl = `Hạn giao ${has(d.gameTime) && Math.floor(j.deadline / 1440) !== Math.floor(d.gameTime / 1440) ? DAYS_SHORT[Math.floor(j.deadline / 1440) % 7] + " " : ""}${hhmm(j.deadline)}`;
+    if (has(t.margin)) tiles.push(t.margin < 0 ? [lbl, `Trễ ${durShort(-t.margin)}`, "Không kịp giờ", "bad"]
+      : t.margin < 60 ? [lbl, `Dư ${durShort(t.margin)}`, "Sát giờ", "warn"] : [lbl, `Dư ${durShort(t.margin)}`, "Kịp giờ", "ok"]);
+    else if (has(t.untilDeadline)) tiles.push([lbl, t.untilDeadline < 0 ? "Đã quá hạn" : `Còn ${durShort(t.untilDeadline)}`, "Chưa có tuyến", t.untilDeadline < 0 ? "bad" : "none"]);
+    else tiles.push([lbl, "—", "", "none"]);
+  } else tiles.push(["Hạn giao", "—", "", "none"]);
+  // Rest
+  if (has(d.restStop)) {
+    tiles.push(d.restStop <= 0 ? ["Nghỉ sau", "Ngay bây giờ", "Cần nghỉ ngay", "bad"]
+      : t.restBefore === true ? ["Nghỉ sau", durShort(d.restStop), "Nghỉ trước khi tới", "warn"]
+      : t.restBefore === false ? ["Nghỉ sau", durShort(d.restStop), "Đủ tới nơi", "ok"] : ["Nghỉ sau", durShort(d.restStop), "", "none"]);
+  } else tiles.push(["Nghỉ sau", "—", "", "none"]);
+  // Fuel
+  if (has(d.fuelRange)) {
+    tiles.push(!has(t.km) ? ["Nhiên liệu", `${fmtNum(d.fuelRange)} km`, "", "none"]
+      : t.fuelShort ? ["Nhiên liệu", `${fmtNum(d.fuelRange)} km`, "Không đủ tới nơi", "bad"]
+      : d.fuelRange < t.km * 1.15 ? ["Nhiên liệu", `${fmtNum(d.fuelRange)} km`, "Vừa đủ tới nơi", "warn"]
+      : ["Nhiên liệu", `${fmtNum(d.fuelRange)} km`, "Đủ tới nơi", "ok"]);
+  } else tiles.push(["Nhiên liệu", "—", "", "none"]);
+
+  const mass = has(j.mass) ? `${fmtNum(j.mass / 1000, j.mass % 1000 ? 1 : 0)} tấn` : "";
+  const foot = [esc(j.cargo), mass].filter(Boolean).join(" · ") + (has(j.income) ? ` · Tiền công <b>${money(j.income)}</b>` : "");
+  box.innerHTML =
+    `<div class="route"><div style="min-width:0">` +
+      `<div class="src"><i></i>${esc(j.src) || "—"}</div>` +
+      `<div class="dst">${svgIcon("M12 2a7 7 0 0 0-7 7c0 5 7 13 7 13s7-8 7-13a7 7 0 0 0-7-7z", 14, "none").replace('fill="none"', `fill="${C.green}"`)}${esc(j.dst) || "—"}</div>` +
+    `</div><div>` +
+      `<div class="km num">${has(t.km) ? fmtNum(t.km) : "—"} <span>km</span></div>` +
+      `<div class="left">${has(t.eta) ? `còn <b>${dur(t.eta)}</b>` : "chưa có tuyến"}</div>` +
+    `</div></div>` +
+    `<div class="prog">${has(prog) ? `<div class="f" style="width:${(prog * 100).toFixed(1)}%"></div><div class="m" style="left:${(prog * 100).toFixed(1)}%"></div>` : ""}</div>` +
+    `<div class="tiles">` + tiles.map(([a, b, c, z]) => {
+      const [fg, bg, bd] = ZONE[z];
+      return `<div class="tile" style="background:${bg};border-color:${bd}"><div class="a">${a}</div><div class="b">${b}</div><div class="c" style="color:${fg}">${c || "&nbsp;"}</div></div>`;
+    }).join("") + `</div>` +
+    `<div class="foot">${foot}</div>`;
+}
+
+/* ============================================================ sound */
+const Sound = {
+  ctx: null, unlocked: false, on: localStorage.getItem("bb_sound") !== "off",
+  unlock() {
+    try {
+      if (!this.ctx) this.ctx = new (window.AudioContext || window.webkitAudioContext)();
+      if (this.ctx.state === "suspended") this.ctx.resume();
+      const b = this.ctx.createBuffer(1, 1, 22050), s = this.ctx.createBufferSource();
+      s.buffer = b; s.connect(this.ctx.destination); s.start(0);
+      this.unlocked = true;
+    } catch (_) {}
+    renderSoundChip();
+  },
+  tones(seq) {  // [[freq, ms, gapAfterMs], ...]
+    if (!this.on || !this.unlocked || !this.ctx) return;
+    let t = this.ctx.currentTime + 0.02;
+    for (const [f, ms, gap] of seq) {
+      const o = this.ctx.createOscillator(), g = this.ctx.createGain();
+      o.type = "sine"; o.frequency.value = f;
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.exponentialRampToValueAtTime(0.35, t + 0.015);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + ms / 1000);
+      o.connect(g); g.connect(this.ctx.destination);
+      o.start(t); o.stop(t + ms / 1000 + 0.02);
+      t += (ms + (gap || 60)) / 1000;
+    }
+  },
+};
+const SOUNDS = {
+  bad: [[880, 140], [880, 140]], warn: [[660, 220]],
+  fine: [[620, 160], [440, 260]], fee: [[520, 140]], delivered: [[523, 120], [659, 120], [784, 240]], cancelled: [[330, 300]],
+};
+function renderSoundChip() {
+  const e = $("sound");
+  e.classList.toggle("locked", !Sound.unlocked);
+  e.innerHTML = !Sound.unlocked ? svgIcon(I.sound, 18, "currentColor") + "Chạm để bật âm báo"
+    : Sound.on ? svgIcon(I.sound, 18, "currentColor") + "Âm báo bật" : svgIcon(I.mute, 18, "currentColor") + "Âm báo tắt";
+}
+// iOS only allows audio after a user gesture: unlock on the first touch anywhere.
+const unlockOnce = () => { if (!Sound.unlocked) Sound.unlock(); };
+["touchend", "pointerup", "click"].forEach(t => document.addEventListener(t, unlockOnce, true));
+$("sound").addEventListener("click", () => {
+  if (!Sound.unlocked) { Sound.unlock(); return; }
+  Sound.on = !Sound.on;
+  localStorage.setItem("bb_sound", Sound.on ? "on" : "off");
+  renderSoundChip();
+  if (Sound.on) Sound.tones(SOUNDS.fee);
+});
+renderSoundChip();
+
+/* ============================================================ alerts */
+const SPEED_TOL = 3;          // km/h over the limit before it counts as speeding
+const SPEED_DELAY = 1500;     // ms over the limit before the alert fires
+const BRAKE_HOT = 300;        // deg C; unverified threshold
+const REST_SOON = 60;         // game minutes
+let overSince = 0;
+const alertState = new Map(); // key -> { since, lastSound, acked }
+function computeAlerts(d) {
+  const out = [];
+  if (!d || d.paused) { overSince = 0; return out; }
+  const speed = has(d.speed) ? Math.abs(d.speed) : null, limit = d.speedLimit > 0 ? Math.round(d.speedLimit) : null;
+  if (has(speed) && limit && speed > limit + SPEED_TOL) {
+    if (!overSince) overSince = Date.now();
+    if (Date.now() - overSince >= SPEED_DELAY) out.push({ key: "speed", sev: "bad", repeat: 4000, text: `QUÁ TỐC ĐỘ · ${Math.round(speed)} km/h ở đoạn ${limit}`, short: `Quá tốc độ ${Math.round(speed)}/${limit}` });
+  } else overSince = 0;
+  if (d.airEmergency) out.push({ key: "airem", sev: "bad", repeat: 4000, text: "PHANH KHẨN CẤP DO THIẾU KHÍ", short: "Thiếu khí phanh" });
+  else if (d.airWarn) out.push({ key: "air", sev: "bad", repeat: 6000, text: "ÁP SUẤT KHÍ PHANH THẤP · nhả phanh, chờ bơm khí", short: "Khí phanh thấp" });
+  if (has(d.brakeTemp) && d.brakeTemp >= BRAKE_HOT) out.push({ key: "brake", sev: "warn", text: `Phanh nóng ${Math.round(d.brakeTemp)}°C · dùng phanh động cơ`, short: `Phanh nóng ${Math.round(d.brakeTemp)}°C · dùng phanh động cơ` });
+  const t = trip(d);
+  if (t.fuelShort) out.push({ key: "fuelshort", sev: "warn", text: `Không đủ dầu tới nơi · còn ${fmtNum(d.fuelRange)} km, cần ${fmtNum(t.km)} km`, short: "Không đủ dầu tới nơi" });
+  else if (d.fuelWarn) out.push({ key: "fuel", sev: "warn", text: "Sắp hết nhiên liệu · tìm trạm xăng", short: "Sắp hết nhiên liệu" });
+  if (has(t.margin) && t.margin < 0) out.push({ key: "late", sev: "warn", text: `Sắp trễ hạn giao · trễ khoảng ${dur(-t.margin)}`, short: `Trễ hạn ${durShort(-t.margin)}` });
+  if (has(d.restStop) && d.restStop <= 0) out.push({ key: "rest0", sev: "bad", repeat: 15000, text: "CẦN NGHỈ NGAY · tìm bãi đỗ hoặc khách sạn", short: "Cần nghỉ ngay" });
+  else if (has(d.restStop) && d.restStop <= REST_SOON) out.push({ key: "rest", sev: "warn", text: `Cần nghỉ trong ${dur(d.restStop)}`, short: `Nghỉ trong ${dur(d.restStop)}` });
+  if (d.engineWarn) out.push({ key: "engine", sev: "warn", text: "Cảnh báo động cơ · kiểm tra dầu, nước, ắc quy", short: "Cảnh báo động cơ" });
+  return out.sort((a, b) => (a.sev === b.sev ? 0 : a.sev === "bad" ? -1 : 1));
+}
+function renderAlerts(d) {
+  const list = computeAlerts(d), now = Date.now(), keys = new Set(list.map(a => a.key));
+  for (const k of [...alertState.keys()]) if (!keys.has(k)) alertState.delete(k);
+  for (const a of list) {
+    let st = alertState.get(a.key);
+    if (!st) { st = { since: now, lastSound: now, acked: false }; alertState.set(a.key, st); Sound.tones(SOUNDS[a.sev]); }
+    else if (a.repeat && !st.acked && now - st.lastSound >= a.repeat) { st.lastSound = now; Sound.tones(SOUNDS[a.sev]); }
+  }
+  const b = $("banner");
+  if (!list.length) { b.classList.add("hide"); return; }
+  const top = list[0], second = list[1], more = list.length - 2;
+  const acked = list.every(a => alertState.get(a.key).acked);
+  b.className = top.sev === "bad" ? "" : "warn";
+  const html = svgIcon(I.alert, 28, "currentColor", 2.2) + `<div class="t">${esc(top.text)}</div>` +
+    (second ? `<div class="c2">${esc(second.short)}</div>` : `<div style="margin-left:auto"></div>`) +
+    (more > 0 ? `<div class="more">+${more} cảnh báo khác</div>` : "") +
+    `<div class="ack">${acked ? "đã tắt tiếng" : "chạm để tắt tiếng"}</div>`;
+  if (b.dataset.html !== html) { b.innerHTML = html; b.dataset.html = html; }
+}
+$("banner").addEventListener("click", () => { alertState.forEach(st => { st.acked = true; }); renderAlerts(lastData); });
+
+/* ============================================================ event toasts */
+const OFFENCES = {
+  crash: "Gây va chạm", avoid_sleeping: "Lái xe khi cần ngủ", wrong_way: "Đi ngược chiều", speeding_camera: "Camera bắn tốc độ",
+  no_lights: "Không bật đèn", red_signal: "Vượt đèn đỏ", speeding: "Vượt quá tốc độ", avoid_weighing: "Bỏ qua trạm cân",
+  illegal_trailer: "Rơ-moóc không hợp lệ", avoid_inspection: "Bỏ qua kiểm tra", illegal_border_crossing: "Qua biên giới trái phép",
+  hard_shoulder_violation: "Đi vào làn khẩn cấp", damaged_vehicle_usage: "Lái xe hư hỏng nặng", generic: "Vi phạm khác",
+};
+const offence = o => OFFENCES[o] || o || "Vi phạm khác";
+const route = e => [e.src, e.dst].filter(Boolean).map(esc).join(" → ");
+const EV = {
+  fine:      { lb: "Phạt",       c: C.red,   bg: "#3a1716", ic: I.receipt, snd: "fine",      title: e => `Bị phạt ${money(e.amount)}`, sub: e => esc(offence(e.offence)), sign: -1 },
+  toll:      { lb: "Cầu đường",  c: C.amber, bg: "#2e2412", ic: I.coin,    snd: "fee",       title: e => `Trả phí cầu đường ${money(e.amount)}`, sub: () => "Trạm thu phí", sign: -1 },
+  ferry:     { lb: "Phà",        c: C.blue,  bg: "#17263a", ic: I.ship,    snd: "fee",       title: e => `Đi phà ${money(e.amount)}`, sub: route, sign: -1 },
+  train:     { lb: "Tàu hoả",    c: C.cyan,  bg: "#15292e", ic: I.train,   snd: "fee",       title: e => `Đi tàu hoả ${money(e.amount)}`, sub: route, sign: -1 },
+  delivered: { lb: "Giao hàng",  c: C.green, bg: "#1c2d22", ic: I.box,     snd: "delivered", title: e => `Giao hàng xong +${money(e.amount)}`, sub: e => route(e) + (e.xp ? ` · +${fmtNum(e.xp)} XP` : ""), sign: 1 },
+  cancelled: { lb: "Huỷ việc",   c: C.steel, bg: "#232b38", ic: I.x,       snd: "cancelled", title: e => e.amount ? `Huỷ việc, bị phạt ${money(e.amount)}` : "Huỷ việc, không bị phạt", sub: route, sign: -1 },
+};
+function toast(e) {
+  const k = EV[e.kind];
+  if (!k) return;
+  const box = $("toasts");
+  const el = document.createElement("div");
+  el.className = "toast";
+  el.style.setProperty("--tc", k.c); el.style.setProperty("--tbg", k.bg);
+  el.innerHTML = `<div class="ic">${svgIcon(k.ic, 22, k.c)}</div><div style="flex:1;min-width:0"><div class="tt">${k.title(e)}</div>` +
+    `<div class="ts">${k.sub(e) || ""}${has(e.gt) ? ` · ${hhmm(e.gt)}` : ""}</div></div>`;
+  box.prepend(el);
+  while (box.children.length > 3) box.lastChild.remove();
+  setTimeout(() => el.remove(), 8000);
+  Sound.tones(SOUNDS[k.snd]);
+}
+
+/* ============================================================ buttons */
+const B = (id, lb, ic, c, lit, cls) => ({ id, lb, ic, c, lit, cls });
+const STRIP = [
+  B("blinker_left", "Xi nhan trái", I.left, C.green, d => d.blinkerL),
+  B("hazard", "Khẩn cấp", I.hazard, C.red, d => d.hazard),
+  B("blinker_right", "Xi nhan phải", I.right, C.green, d => d.blinkerR),
+  B("horn", "Còi", I.horn, C.amber, null, "horn"),
+  B("air_horn", "Còi hơi", I.air, C.red, null, "airhorn"),
+];
+const TABS = [
+  { id: "xe", lb: "Xe", items: [
+    B("lights", "Đèn xe", I.low, C.yellow, d => d.lowBeam ? true : (d.parkingLights ? "half" : false)),
+    B("high_beam", "Đèn pha", I.high, C.blue, d => d.highBeam),
+    B("light_horn", "Nháy pha", I.high, C.amber),
+    B("beacon", "Đèn chớp nóc", I.beacon, C.amber, d => d.beacon),
+    B("cabin_light", "Đèn cabin", I.bulb, C.yellow),
+    B("wipers", "Gạt mưa", I.wiper, C.cyan, d => d.wipers),
+    B("engine", "Nổ máy", I.power, C.white, d => d.engineOn),
+    B("parking_brake", "Phanh tay", I.park, C.red, d => d.parkBrake),
+    B("emergency_brake", "Phanh khẩn cấp", I.warn, C.red),
+    B("diff_lock", "Khoá vi sai", I.diff, C.amber, d => d.diffLock),
+    B("lift_axle", "Nâng trục", I.lift, C.blue, d => d.liftAxle),
+    B("trailer", "Rơ-moóc", I.trailer, C.steel, d => d.trailer),
+  ] },
+  { id: "assist", lb: "Hỗ trợ lái", items: [
+    B("cruise", "Cruise", I.cruise, C.cyan, d => d.cruise > 0),
+    B("cruise_down", "Cruise −"), B("cruise_up", "Cruise +"),
+    B("lane_assist", "Giữ làn", I.lane, C.green), B("lane_assist_mode", "Chế độ giữ làn"), B("acc", "ACC"),
+    B("motor_brake", "Phanh động cơ", I.motor, C.cyan, d => d.motorBrake),
+    B("retarder_down", "Hãm phụ −"), B("retarder_up", "Hãm phụ +"),
+  ] },
+  { id: "cam", lb: "Camera & hiển thị", items: [
+    B("cam_cabin", "Cam cabin"), B("cam_chase", "Cam ngoài"), B("cam3", "Camera 3"),
+    B("cam4", "Camera 4"), B("cam5", "Camera 5"), B("cam6", "Camera 6"),
+    B("cam7", "Camera 7"), B("cam8", "Camera 8"), B("cam_cycle", "Đổi camera"),
+    B("mirrors", "Gương"), B("hud", "Ẩn/hiện HUD"), B("head_reset", "Đặt lại góc nhìn"),
+  ] },
+  { id: "other", lb: "Định vị & khác", items: [
+    B("map", "Bản đồ"), B("nav_mouse", "Định vị: chuột"), B("nav_zoom", "Định vị: thu phóng"),
+    B("nav_options", "Định vị: tuỳ chọn"), B("services", "Gọi dịch vụ"), B("adjuster", "Chỉnh xe"),
+    B("activate", "Dùng"), B("radio", "Radio"), B("quicksave", "Lưu nhanh"),
+    B("screenshot", "Chụp màn hình"), B("pause", "Tạm dừng"), B("menu", "Menu"),
+  ] },
+];
+const ALL_BUTTONS = [...STRIP, ...TABS.flatMap(t => t.items)];
+const KEY_SHORT = { PageUp: "PgUp", PageDown: "PgDn", ScrollLock: "ScrLk", Backspace: "Bksp" };
+
+function makeButton(def, size) {
+  const el = document.createElement("div");
+  el.className = "btn" + (def.cls ? " " + def.cls : "");
+  const c = def.c || C.steel;
+  el.style.setProperty("--c", c);
+  el.style.setProperty("--tint", TINT[c] || "#232b38");
+  el.innerHTML = (def.ic ? `<svg width="${size}" height="${size}" viewBox="0 0 24 24"><path d="${def.ic}"/></svg>` : "") +
+    `<div class="lb">${def.lb} <span class="k"></span></div>`;
+  def.el = el;
+  attachPress(el, def.id);
+  return el;
+}
+
+/* ------------------------------------------------------------ press handling */
+let seq = 0;
+const DEBUG = qs.get("debug") === "1";  // add &debug=1 to the URL to see touches and command results
+const dbgBox = DEBUG ? document.body.appendChild(Object.assign(document.createElement("pre"), { id: "dbg" })) : null;
+function dbg(msg) {
+  if (!dbgBox) return;
+  dbgBox.textContent = (`${new Date().toTimeString().slice(0, 8)} ${msg}\n` + dbgBox.textContent).split("\n").slice(0, 14).join("\n");
+}
+let errTimer = null;
+function cmdError(msg) {
+  dbg("ERROR " + msg);
+  const e = $("cmderr");
+  e.textContent = "Lỗi gửi lệnh: " + msg;
+  e.classList.add("on");
+  clearTimeout(errTimer);
+  errTimer = setTimeout(() => e.classList.remove("on"), 5000);
+}
+function cmdBody(id, a) { return JSON.stringify({ t: token, c: clientId, id, a, s: ++seq }); }
+function send(id, a) {
+  dbg(`${a} ${id}`);
+  fetch("/cmd", { method: "POST", cache: "no-store", headers: { "Content-Type": "text/plain" }, body: cmdBody(id, a) })
+    .then(r => { if (r.status === 409) cmdError("nút này chưa được gán phím trong game"); else if (!r.ok) cmdError("HTTP " + r.status); else if (a !== "hold") dbg(`  ok ${a} ${id}`); })
+    .catch(err => cmdError((err && err.message) || "mạng"));
+}
+function sendFinal(id, a) {  // while the page is going away: the beacon survives unloading
+  const body = cmdBody(id, a);
+  if (!(navigator.sendBeacon && navigator.sendBeacon("/cmd", new Blob([body], { type: "text/plain" })))) send(id, a);
+}
+const active = new Map();  // id -> { pointers:Set, timer, el }
+function attachPress(el, id) {
+  const st = { pointers: new Set(), timer: null, el };
+  active.set(id, st);
+  const start = pid => {
+    if (!KEYS[id]) { cmdError("nút này chưa được gán phím trong game"); return; }
+    st.pointers.add(pid);
+    if (st.pointers.size === 1) {
+      el.classList.add("down");
+      send(id, "down");
+      st.timer = setInterval(() => send(id, "hold"), 300);
+    }
+  };
+  const end = pid => { if (st.pointers.delete(pid) && st.pointers.size === 0) release(id); };
+  if (window.PointerEvent) {
+    el.addEventListener("pointerdown", e => {
+      e.preventDefault();
+      dbg(`pointerdown ${id} (${e.pointerType})`);
+      try { el.setPointerCapture(e.pointerId); } catch (_) {}
+      start(e.pointerId);
+    });
+    el.addEventListener("pointerup", e => end(e.pointerId));
+    el.addEventListener("pointercancel", e => end(e.pointerId));
+    el.addEventListener("lostpointercapture", e => end(e.pointerId));
+  } else {
+    el.addEventListener("touchstart", e => { e.preventDefault(); for (const t of e.changedTouches) start("t" + t.identifier); }, { passive: false });
+    const tend = e => { for (const t of e.changedTouches) end("t" + t.identifier); };
+    el.addEventListener("touchend", tend);
+    el.addEventListener("touchcancel", tend);
+  }
+}
+function release(id, final) {
+  const st = active.get(id);
+  if (!st.timer && !st.el.classList.contains("down")) return;
+  st.pointers.clear();
+  clearInterval(st.timer); st.timer = null;
+  st.el.classList.remove("down");
+  (final ? sendFinal : send)(id, "up");
+}
+function releaseAll(final) { active.forEach((st, id) => { if (st.timer) release(id, final === true); }); }
+addEventListener("pagehide", () => releaseAll(true));
+addEventListener("blur", releaseAll);
+document.addEventListener("visibilitychange", () => { if (document.hidden) releaseAll(true); });
+["pointerup", "pointercancel"].forEach(t => document.addEventListener(t, e => {
+  active.forEach((st, id) => { if (st.pointers.delete(e.pointerId) && st.pointers.size === 0) release(id); });
+}, true));
+document.addEventListener("touchend", e => { if (e.touches.length === 0) releaseAll(); }, true);
+document.addEventListener("touchcancel", e => { if (e.touches.length === 0) releaseAll(); }, true);
+
+/* ------------------------------------------------------------ build button panels */
+STRIP.forEach(d => $("strip").appendChild(makeButton(d, 30)));
+TABS.forEach(t => {
+  t.items.forEach(d => { const el = makeButton(d, 36); el.dataset.tab = t.id; $("grid").appendChild(el); });
+  const tb = document.createElement("div");
+  tb.textContent = t.lb; tb.dataset.tab = t.id;
+  tb.addEventListener("click", () => selectTab(t.id));
+  $("tabs").appendChild(tb);
+});
+function selectTab(id) {
+  if (!TABS.some(t => t.id === id)) id = "xe";
+  releaseAll();
+  localStorage.setItem("bb_tab", id);
+  [...$("tabs").children].forEach(e => e.classList.toggle("sel", e.dataset.tab === id));
+  [...$("grid").children].forEach(e => e.classList.toggle("hide", e.dataset.tab !== id));
+}
+selectTab(qs.get("tab") || localStorage.getItem("bb_tab") || "xe");
+function applyKeys(keys) {
+  KEYS = keys || {};
+  ALL_BUTTONS.forEach(b => {
+    const k = KEYS[b.id];
+    b.el.querySelector(".k").textContent = k ? (KEY_SHORT[k] || k) : "chưa gán phím";
+    b.el.classList.toggle("unbound", !k);
+  });
+}
+applyKeys(KEYS);
+
+/* No zoom, no scroll, no selection, no callouts */
+["gesturestart", "gesturechange", "gestureend", "dblclick", "contextmenu", "selectstart"].forEach(t =>
+  document.addEventListener(t, e => e.preventDefault(), { passive: false }));
+document.addEventListener("touchmove", e => e.preventDefault(), { passive: false });
+document.addEventListener("touchstart", e => { if (e.touches.length > 1) e.preventDefault(); }, { passive: false });
+
+/* ------------------------------------------------------------ scale to fit */
+function fit() {
+  const s = Math.min(innerWidth / 1180, innerHeight / 820);
+  $("stage").style.transform = `translate(${(innerWidth - 1180 * s) / 2}px, ${(innerHeight - 820 * s) / 2}px) scale(${s})`;
+}
+addEventListener("resize", fit); addEventListener("orientationchange", () => setTimeout(fit, 200)); fit();
+
+/* ============================================================ fee statistics screen */
+let feePeriod = "session", feeOpen = false, isMock = false;
+const PERIODS = [["session", "Phiên này"], ["today", "Hôm nay"], ["7d", "7 ngày"], ["all", "Tất cả"]];
+PERIODS.forEach(([id, lb]) => {
+  const e = document.createElement("div");
+  e.textContent = lb; e.dataset.p = id;
+  e.addEventListener("click", () => { feePeriod = id; loadFees(); });
+  $("feeSeg").appendChild(e);
+});
+$("feechip").addEventListener("click", () => openFees());
+$("feeBack").addEventListener("click", () => { feeOpen = false; $("fees").classList.add("hide"); });
+function openFees() { releaseAll(); feeOpen = true; $("fees").classList.remove("hide"); loadFees(); }
+function loadFees() {
+  [...$("feeSeg").children].forEach(e => e.classList.toggle("sel", e.dataset.p === feePeriod));
+  fetch(`/stats?t=${encodeURIComponent(token)}&p=${feePeriod}`, { cache: "no-store" })
+    .then(r => r.ok ? r.json() : Promise.reject(new Error("HTTP " + r.status)))
+    .then(renderFees)
+    .catch(err => { $("feeBody").innerHTML = `<div class="card empty-h">Không tải được thống kê (${esc(err.message)})</div>`; });
+}
+const CATS = [["fine", "Tiền phạt", C.red], ["toll", "Phí cầu đường", C.amber], ["ferry", "Phà", C.blue], ["train", "Tàu hoả", C.cyan], ["cancelled", "Phạt huỷ việc", C.steel]];
+function renderFees(s) {
+  const d = new Date(s.since * 1000);
+  $("feeSince").textContent = isMock ? "MOCK · không lưu" : `Ghi từ ${pad(d.getDate())}/${pad(d.getMonth() + 1)}/${d.getFullYear()} · lưu trên PC`;
+  const fees = CATS.reduce((a, [k]) => a + s.cats[k].amount, 0), feeN = CATS.reduce((a, [k]) => a + s.cats[k].n, 0);
+  const net = s.income.amount - fees;
+  const per100 = s.km >= 1 ? fees / s.km * 100 : null;
+  const kpi = (a, b, color, c) => `<div class="card kpi"><div class="a">${a}</div><div class="b num" style="color:${color}">${b}</div><div class="c">${c}</div></div>`;
+  const maxCat = Math.max(1, ...CATS.map(([k]) => s.cats[k].amount));
+  const today = new Date().toDateString();
+  const rows = s.history.slice(0, 12).map(e => {
+    const k = EV[e.kind] || { lb: e.kind, c: C.steel, sign: -1 };
+    const rt = new Date(e.ts * 1000);
+    const real = (rt.toDateString() === today ? "" : `${pad(rt.getDate())}/${pad(rt.getMonth() + 1)} `) + `${pad(rt.getHours())}:${pad(rt.getMinutes())}`;
+    const game = has(e.gt) ? `${DAYS_SHORT[Math.floor(e.gt / 1440) % 7]} ${hhmm(e.gt)}` : "—";
+    const detail = e.kind === "fine" ? esc(offence(e.offence)) : e.kind === "toll" ? "Trạm thu phí"
+      : (route(e) || "—") + (e.kind === "delivered" && e.xp ? ` · +${fmtNum(e.xp)} XP` : "");
+    const amt = e.amount ? `${k.sign > 0 ? "+" : "−"}${money(e.amount)}` : money(0);
+    const ac = !e.amount ? C.dim : e.kind === "fine" ? C.red : e.kind === "delivered" ? C.green : C.white;
+    return `<tr><td>${real}</td><td style="color:var(--muted)">${game}</td><td><span style="color:${k.c};font-weight:700">${k.lb}</span></td><td>${detail}</td><td class="amt" style="color:${ac}">${amt}</td></tr>`;
+  }).join("");
+  const top = s.fines[0];
+  const tip = !s.fines.length ? "Không bị phạt lần nào trong khoảng này."
+    : `Lỗi hay gặp nhất: <b style="color:var(--amber)">${esc(offence(top.offence).toLowerCase())}</b>.` +
+      (top.offence === "speeding" || top.offence === "speeding_camera" ? " Để ý cảnh báo quá tốc độ trên bảng lái." : "");
+  $("feeBody").innerHTML =
+    `<div class="kpis">` +
+      kpi("Tổng phí đã trả", money(fees), C.red, `${fmtNum(feeN)} lần trả`) +
+      kpi("Thu từ giao hàng", money(s.income.amount), C.green, `${fmtNum(s.income.n)} chuyến · +${fmtNum(s.income.xp)} XP`) +
+      kpi("Thu trừ phí", (net < 0 ? "−" : "") + money(net), C.white, "Chưa tính tiền dầu, sửa xe") +
+      kpi("Phí trên mỗi 100 km", has(per100) ? money(Math.round(per100)) : "—", C.amber, `${fmtNum(s.km)} km đã chạy (đồng hồ km)`) +
+    `</div><div class="lower"><div class="lcol">` +
+      `<div class="card box"><h2>Theo loại phí</h2>` + CATS.map(([k, lb, c]) =>
+        `<div class="cat"><div class="r"><span><i class="sw" style="background:${c}"></i>${lb} <span style="color:var(--dim)">· ${s.cats[k].n} lần</span></span><b>${money(s.cats[k].amount)}</b></div>` +
+        `<div class="trk"><div style="width:${(s.cats[k].amount / maxCat * 100).toFixed(1)}%;background:${c}"></div></div></div>`).join("") + `</div>` +
+      `<div class="card box" style="flex:1;gap:10px"><h2>Lỗi bị phạt</h2>` +
+        s.fines.slice(0, 5).map(f => `<div class="fine"><span class="n">×${f.n}</span><span class="l">${esc(offence(f.offence))}</span><b>${money(f.amount)}</b></div>`).join("") +
+        `<div class="tip">${tip}</div></div>` +
+    `</div><div class="card hist"><div class="h"><h2>Lịch sử</h2><span>Mới nhất ở trên</span></div>` +
+      (rows ? `<table class="t"><thead><tr><th style="width:15%">Giờ thật</th><th style="width:15%">Giờ game</th><th style="width:17%">Loại</th><th style="width:35%">Chi tiết</th><th style="width:18%;text-align:right">Số tiền</th></tr></thead><tbody>${rows}</tbody></table>`
+            : `<div class="empty-h">Chưa có sự kiện nào trong khoảng này</div>`) +
+    `</div></div>`;
+}
+
+/* ============================================================ render */
+let lastData = null;
+function render(msg) {
+  if (msg && msg.keys) applyKeys(msg.keys);
+  isMock = !!(msg && msg.src === "mock");
+  $("mock").classList.toggle("on", isMock);
+  const d = msg && msg.d ? msg.d : null;
+  lastData = d;
+  CUR = d && d.game === "ats" ? "$" : "€";
+
+  $("clock").textContent = !d ? "Chưa có dữ liệu" : has(d.gameTime) ? `${dayOf(d.gameTime)} ${hhmm(d.gameTime)} (giờ game)` : "—";
+  const t = v => has(v) ? `${Math.round(v)}°C` : "—";
+  $("temps").textContent = `Nhiệt độ dầu ${t(d && d.oilTemp)} · Nước ${t(d && d.waterTemp)}`;
+  const fc = $("feechip");
+  fc.style.visibility = msg && has(msg.fees) ? "" : "hidden";
+  if (msg && has(msg.fees)) fc.innerHTML = svgIcon(I.receipt, 16, C.red) + `Phí phiên này ${money(msg.fees)}`;
+
+  const reversing = d && d.gear < 0 && d.trailer && has(d.hitch);
+  $("drive").classList.toggle("hide", !!reversing);
+  $("rev").classList.toggle("hide", !reversing);
+  if (reversing) renderReverse(d);
+  else { renderSpeed(d); renderRpm(d); renderG(d); renderAir(d); renderStats(d); }
+  renderLamps(d);
+  renderBars(d);
+  renderJob(d);
+  renderAlerts(d);
+
+  ALL_BUTTONS.forEach(b => {
+    const v = d && b.lit ? b.lit(d) : false;
+    b.el.classList.toggle("lit", v === true);
+    b.el.classList.toggle("half", v === "half");
+  });
+
+  if (msg && msg.ev) {
+    msg.ev.forEach(toast);
+    if (feeOpen) loadFees();
+  }
+}
+
+/* ============================================================ connection (SSE) */
+let es = null, lastMsg = 0, connected = false;
+function setConn(ok) {
+  if (ok === connected) return;
+  connected = ok;
+  $("conn").classList.toggle("ok", ok);
+  $("conn").querySelector("span").textContent = ok ? "Đã kết nối PC" : "Mất kết nối PC";
+  if (!ok) { render(null); releaseAll(); }
+}
+function connect() {
+  if (es) es.close();
+  es = new EventSource(`/events?t=${encodeURIComponent(token)}&c=${clientId}`);
+  es.onmessage = e => {
+    lastMsg = Date.now(); setConn(true);
+    let msg;
+    try { msg = JSON.parse(e.data); } catch (_) { return; }
+    try { render(msg); } catch (err) { dbg("render error: " + err.message); }
+  };
+  es.onerror = () => setConn(false);
+}
+// Watchdog: a silent Wi-Fi drop may not fire onerror; reconnect if quiet.
+setInterval(() => {
+  if (Date.now() - lastMsg > 2500) { setConn(false); if (Date.now() - lastMsg > 4000) { lastMsg = Date.now() - 2500; connect(); } }
+}, 500);
+render(null);
+lastMsg = Date.now();
+connect();
+if (qs.get("view") === "fees") openFees();
+</script>
+</body>
+</html>

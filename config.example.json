@@ -1,0 +1,9 @@
+{
+  "_note": "Keys are read from your ETS2 profile (controls.sii) on start and whenever you change bindings in the game. To force a key for a button, add it to key_overrides, e.g. {\"horn\": \"G\", \"beacon\": \"LShift+O\"}; an empty string disables the button. Buttons: blinker_left blinker_right hazard beacon lights high_beam wipers wipers_back cruise engine parking_brake horn air_horn cam_cabin cam_chase map trailer activate light_horn cabin_light emergency_brake diff_lock lift_axle cruise_down cruise_up lane_assist lane_assist_mode acc motor_brake retarder_down retarder_up cam3 cam4 cam5 cam6 cam7 cam8 cam_cycle mirrors hud head_reset nav_mouse nav_zoom nav_options services adjuster radio quicksave screenshot pause menu. Key names: A-Z, 0-9, F1-F12, Space, Enter, Esc, Tab, Backspace, [ ] ; ' ` \\\\ , . / - =, LShift, RShift, LCtrl, RCtrl, LAlt, RAlt, Up, Down, Left, Right, Home, End, PageUp, PageDown, Insert, Delete, Num0-Num9, Num+, Num-, Num*, Num/, Num., NumEnter, Pause. controls_file: leave empty to use the most recently used profile. wiper_levels: wiper positions above off.",
+  "port": 8765,
+  "token": "",
+  "use_game_bindings": true,
+  "controls_file": "",
+  "key_overrides": {},
+  "wiper_levels": 4
+}
